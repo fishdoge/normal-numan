@@ -61,15 +61,15 @@ npm run dev     # http://localhost:3003
 - 由 `/api/action`、`/api/save` 於每次請求時依伺服器時間差自動結算,不需要玩家手動觸發。
 - 壽元耗盡(不論來自行動或真實時間流逝)即道隕,可選擇「轉世重修」(清檔重來)或「向仙班祈禱」(付費原地復活,見下方)。
 
-### 向仙班祈禱 · 六道輪迴盤(1.16 版新增,1.17 版改走 Polar 金流,付費復活)
+### 向仙班祈禱 · 六道輪迴盤(1.16 版新增,5.5 版改走 Stripe 金流,付費復活)
 
-死亡畫面除「轉世重修」外,新增「向仙班祈禱」:支付 15 USD(Polar 金流),由輪迴道祖以【輪迴天生術】原地復活——修為、境界、裝備、庫存等進度**完整保留**,壽元回補至上限八成,不同於轉世重修的全部歸零。**終身僅可使用一次**,用過即永久失效(綁定帳號)。復活的唯一觸發點是伺服器端驗證付款成功的 Polar webhook(`/api/webhooks/polar`,監聽 `order.paid` 事件,官方 SDK 簽章驗證 + 冪等處理),前端無法偽造復活。部署前需至 Polar 後台建立商品並設定 webhook,填入 `POLAR_PRODUCT_ID`/`POLAR_WEBHOOK_SECRET` 環境變數,詳見 `version/1.17.md`。復活成功/失敗皆會跳出置中彈窗告知結果(1.19 版新增,黑市購買結果比照辦理)。
+死亡畫面除「轉世重修」外,新增「向仙班祈禱」:支付 15 USD(Stripe 金流,信用卡 / Link),由輪迴道祖以【輪迴天生術】原地復活——修為、境界、裝備、庫存等進度**完整保留**,壽元回補至上限八成,不同於轉世重修的全部歸零。**終身僅可使用一次**,用過即永久失效(綁定帳號)。復活的唯一觸發點是伺服器端驗證付款成功的 Stripe webhook(`/api/webhooks/stripe`,監聽 `checkout.session.completed`,官方 SDK 簽章驗證 + 冪等處理),前端無法偽造復活。部署前需設定 `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` 環境變數並於 Stripe 後台新增 webhook,詳見 `version/5.5.md`。復活成功/失敗皆會跳出置中彈窗告知結果(1.19 版新增,黑市購買結果比照辦理)。
 
 ### 黑市(1.19 版新增,USD 計價;美利堅靈石 = 美金)
 
-坊市頁籤內「商鋪 / 黑市」切換,黑市不收靈石、只認 Polar 金流(介面稱「美利堅靈石」)。常駐商品:消耗型命器三款(地命符 $5、天運符 $10、天極符 $20,詳見下方「裝備」章節)、玄命果一款($30,延壽兩萬載)、**倍力丹**(1.23 版新增,$10,回滿精力並疊加永久 +10% 精力上限,帳號最多疊 5 顆)。購買流程共用同一套機制:付款成功由伺服器驗證 Polar webhook 後才發放道具,前端無法偽造;`/api/webhooks/polar` 依 checkout id 依序判斷是復活請求、黑市購買請求,或下方的天算術請求,不需額外設定第二/第三個 webhook。
+坊市頁籤內「商鋪 / 黑市」切換,黑市不收靈石、只認 Stripe 金流(信用卡 / Link,介面稱「美利堅靈石」)。5.5 版商品:玄命果($30,延壽兩萬載)、**倍力丹**($10,回滿精力並疊加永久 +10% 精力上限,最多 5 顆)、**玄天法果**($25,法力上限永久 +10%,終身 1 顆)、**天命果**($15,氣血上限永久 +10%,最多 2 顆)、**祈天盤**($10,自選目前時段的天地靈氣,只對自己生效)。付款成功由伺服器驗證 Stripe webhook 後才發放道具,前端無法偽造;`/api/webhooks/stripe` 依 Checkout Session id 判斷是復活請求或黑市購買請求。
 
-**天算術**(1.23 版新增):雲遊四海途中約 5% 機率激發一次性的神秘機緣,黑市頁籤會臨時出現特殊卡片,支付 $50 由天機老者隨機賜下一件真仙等級道具——福禍難料,可能極強、可能極弱;也可直接「婉拒」而不付費。道具在付款成功當下才由伺服器隨機擲出,無法預先得知或操弄。
+~~天算術~~(1.23 版新增,5.5 版移除)。
 
 ### 壽元上限(依 `realms.ts`)
 
@@ -343,17 +343,16 @@ src/game/data/eraTime.ts       恆紀年世界時間(1.23 版新增,純函式,�
 src/game/engine.ts             伺服器權威遊戲引擎(所有規則與亂數運算,含宗門仙境修為結算、精力系統、天算術道具池)
 src/game/store.ts              前端薄殼(Zustand),呼叫 /api/action,不持有遊戲邏輯
 src/lib/db.ts                  Postgres(Neon)連線與建表
-src/lib/payments.ts            Polar 客戶端與商品設定(1.16 版新增,伺服器端專用,勿被前端元件引入)
+src/lib/payments.ts            Stripe 客戶端與結帳建立(5.5 版改用 Stripe,伺服器端專用,勿被前端元件引入)
 src/app/api/action/route.ts    所有遊戲操作的唯一入口(讀檔→引擎運算→寫回),含宗門傷害加成查詢、宗門人數上限檢查、宗門仙境修為結算、精力回復結算
 src/app/api/save/route.ts      讀取存檔、結算離線壽元與精力回復、交易行貨款入帳
 src/app/api/market/route.ts    交易行掛賣/購買/下架
 src/app/api/sect/route.ts      宗門成員名錄/等級/貢獻查詢、貢獻靈石、倉庫物品存取、晉升、仙境停泊/升級、全宗門總覽(?all=1)
 src/app/api/ranking/route.ts   四榜排行榜與玩家查詢
 src/app/api/chat/route.ts      對話集訊息讀取(支援 ?after=id 增量拉取)與發言,含目前境界供配色
-src/app/api/revive/route.ts    向仙班祈禱:建立 Polar 結帳工作階段、輪詢復活進度(1.16 版新增)
-src/app/api/blackmarket/route.ts  黑市:建立 Polar 結帳工作階段、輪詢購買進度(1.19 版新增,1.23 版新增倍力丹疊加上限防呆)
-src/app/api/oracle/route.ts    黑市天算術:建立 Polar 結帳工作階段、輪詢進度(1.23 版新增)
-src/app/api/webhooks/polar/route.ts  Polar 付款結果回呼,復活/黑市購買/天算術共用同一端點(1.16 版新增,1.19、1.23 版擴充)
+src/app/api/revive/route.ts    向仙班祈禱:建立 Stripe Checkout Session、輪詢復活進度(1.16 版新增)
+src/app/api/blackmarket/route.ts  黑市:建立 Stripe Checkout Session、輪詢購買進度(1.19 版新增,5.5 版購買上限防呆)
+src/app/api/webhooks/stripe/route.ts  Stripe 付款結果回呼,復活/黑市購買共用同一端點(5.5 版)
 src/app/api/auth/*             註冊/登入/登出
 src/components/Game.tsx        主佈局、修煉欄(含精力消耗顯示)、恆紀年顯示、死亡結局、mainView(遊戲主頁/宗門頁面)切換
 src/components/CharCreate.tsx  開局:道號 + 門派(顯示各宗門目前等級與名額、目前恆紀年)

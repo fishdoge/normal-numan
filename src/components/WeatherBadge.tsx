@@ -1,8 +1,11 @@
 "use client";
 
 // 天地靈氣(5.4 版):全服天氣,現實每 12 小時換一次。頁首與戰鬥畫面顯示目前天氣、影響與剩餘時間。
+// 若玩家本時段用過【祈天盤】,改顯示自選的天氣並加註「祈天」。
 import { useEffect, useState } from "react";
-import { weatherAt, WEATHER_INFO, weatherEffectText } from "@/game/data/weather";
+import { weatherAt, weatherFor, WEATHER_INFO, weatherEffectText } from "@/game/data/weather";
+import { useGame } from "@/game/store";
+import { useT } from "@/i18n/useT";
 
 const COLOR: Record<string, string> = {
   金: "text-amber-200 border-amber-200/50",
@@ -24,7 +27,10 @@ export default function WeatherBadge({ compact = false }: { compact?: boolean })
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const w = weatherAt(now);
+  const pick = useGame((x) => x.save?.weatherPick);
+  const t = useT();
+  const w = weatherFor(pick, now);
+  const prayed = w.kind !== weatherAt(now).kind;
   if (!w.kind) return null;
   const info = WEATHER_INFO[w.kind];
   return (
@@ -33,6 +39,7 @@ export default function WeatherBadge({ compact = false }: { compact?: boolean })
       title={`${info.desc}\n${weatherEffectText(w.kind)}\n${left(w.endsAt - now)} 後轉換`}
     >
       天地靈氣 · {info.name}
+      {prayed && <span> ({t("weatherPersonalTag")})</span>}
       {!compact && <span className="weather-badge-effect"> — {weatherEffectText(w.kind)}</span>}
       <span className="weather-badge-left"> · {left(w.endsAt - now)}</span>
     </span>

@@ -6,7 +6,7 @@ import { techById } from "./data/techniques";
 import { itemById, ITEMS, XUANTIAN_ARTIFACT_IDS, RETIRED_ITEMS, isXuantianArtifact } from "./data/items";
 import { LOCATIONS, MONSTERS, RECIPES, REGIONS, ELITE_SPAWNS, ELITE_SPAWN_CHANCE } from "./data/world";
 import { MISSIONS } from "./data/missions";
-import { weatherAt, playerWeatherMult, elementWeatherMult } from "./data/weather";
+import { weatherFor, weatherSlotOf, playerWeatherMult, elementWeatherMult, WEATHER_KINDS, WEATHER_INFO, WeatherKind, WeatherPick } from "./data/weather";
 import { dwellingLevelOf } from "./data/sectTiers";
 import { currentEraYears } from "./data/eraTime";
 import {
@@ -231,7 +231,9 @@ export interface SaveData {
   energy: number; // 精力,每 5 分鐘真實時間回復 1 點,行動皆需消耗
   energyPotionStacks: number; // 倍力丹已疊加次數(0~5),每疊永久 +10% 精力上限
   bornEra: number; // 這一世修仙之旅開始時的恆紀年(總年數),newSave() 當下的 currentEraYears()
-  oracleOffered: boolean; // 雲遊四海機緣觸發的「天算術」黑市機會是否待處理(購買或婉拒前持續為 true)
+  faguoUsed?: number; // 已服下的【玄天法果】數量(黑市,終身限 1 顆),永久 +10% 法力上限
+  tianmingStacks?: number; // 已服下的【天命果】數量(黑市,最多 2 顆),每顆永久 +10% 氣血上限
+  weatherPick?: WeatherPick | null; // 【祈天盤】自選的天地靈氣(僅限使用當下的時段,只對自己生效)
   pouchStones: number; // 存於乾坤袋中的靈石(1.24 版新增,黑眼貔貅掉落);與 stones 分開計算,戰敗遺失/被盜皆不受影響
   energyDoubled?: boolean; // 是否已使用【煉神術】(九龍獄馬良極稀有掉落,終身限用一次,令精力上限永久翻倍)
   // 滕符陣(4.2 版新增):tengfuBag 為尚未安裝的滕符(id → 張數),tengfuGrid 為已安裝在 6 寬 × 5 高符陣上的位置
@@ -363,6 +365,25 @@ export const ENERGY_COST: Record<string, number> = {
   craftXuantian: 10,
 };
 export const MAX_ENERGY_POTION_STACKS = 5;
+// 黑市果實:玄天法果(法力上限 +10%,終身 1 顆)、天命果(氣血上限 +10%,最多 2 顆)
+export const FAGUO_MP_PCT = 0.1;
+export const MAX_XUANTIAN_FAGUO = 1;
+export const TIANMING_HP_PCT = 0.1;
+export const MAX_TIANMING_GUO = 2;
+
+// 黑市購買前的檢查(/api/blackmarket 使用):已服用 + 儲物袋內持有 達上限時拒絕付款,避免玩家花錢買到用不了的道具。
+// 回傳 null 表示可購買,否則為拒絕理由。
+export function blackMarketBlockReason(s: SaveData | undefined, itemId: string): string | null {
+  if (!s) return null;
+  const owned = s.inventory?.[itemId] ?? 0;
+  if (itemId === "beilidan" && (s.energyPotionStacks ?? 0) + owned >= MAX_ENERGY_POTION_STACKS)
+    return `倍力丹(含儲物袋內)已達上限 ${MAX_ENERGY_POTION_STACKS} 顆,無需再購買。`;
+  if (itemId === "xuantian_faguo" && (s.faguoUsed ?? 0) + owned >= MAX_XUANTIAN_FAGUO)
+    return "玄天法果終身僅能服用一顆,你已服用或已持有,無需再購買。";
+  if (itemId === "tianming_guo" && (s.tianmingStacks ?? 0) + owned >= MAX_TIANMING_GUO)
+    return `天命果(含儲物袋內)已達上限 ${MAX_TIANMING_GUO} 顆,無需再購買。`;
+  return null;
+}
 
 // 精力回復速率(2.5 版起加倍):平時每 5 分鐘真實時間回復 2 點。
 // 停泊宗門仙境閉關潛修時,額外再加成:基礎 +2,宗門每提升一階再 +1(依宗門目前等級),
@@ -411,9 +432,16 @@ export function statsOf(s: SaveData) {
     (sumDef + (s.boonDef ?? 0) + Math.floor(realm.atk * tf.def)) * (fac === "tianting" ? 1 + TIANTING_DEF_PCT : 1),
   );
   const hpMax = Math.floor(
-    (realm.hpMax + (sect?.bonus.hp ?? 0) + (s.boonHp ?? 0)) * (1 + tf.hp) * (fac === "manhuang" ? 1 + MANHUANG_HP_PCT : 1),
+    (realm.hpMax + (sect?.bonus.hp ?? 0) + (s.boonHp ?? 0)) *
+      (1 + tf.hp) *
+      (fac === "manhuang" ? 1 + MANHUANG_HP_PCT : 1) *
+      (1 + TIANMING_HP_PCT * Math.min(MAX_TIANMING_GUO, s.tianmingStacks ?? 0)),
   );
-  const mpMax = Math.floor((realm.mpMax + (sect?.bonus.mp ?? 0)) * (1 + tf.mp));
+  const mpMax = Math.floor(
+    (realm.mpMax + (sect?.bonus.mp ?? 0)) *
+      (1 + tf.mp) *
+      (1 + FAGUO_MP_PCT * Math.min(MAX_XUANTIAN_FAGUO, s.faguoUsed ?? 0)),
+  );
   const speed = realm.atk + Math.floor(sumSpeed) + realm.stage * 5 + (s.boonSpeed ?? 0);
   const stoneMult = pet?.stoneMult ?? 1;
   const breakBonus = ming?.breakBonus ?? 0;
@@ -1187,7 +1215,6 @@ export function newSave(name: string, sectId: string): SaveData {
     energy: 0,
     energyPotionStacks: 0,
     bornEra: currentEraYears(),
-    oracleOffered: false,
     tengfuBag: {},
     tengfuGrid: [],
     pouchStones: 0,
@@ -1317,40 +1344,6 @@ export function reviveSave(s: SaveData): void {
   );
 }
 
-// 天算術(黑市限定):付款後隨機賜下一件真仙等級道具,福禍難料——權重手動配置,權重越高越常見(越「弱」),
-// 越低越稀有(越「強」),不採價格反推(許多真仙級道具本就 price:0,無法反映實際強弱)。
-const ORACLE_POOL: { id: string; weight: number }[] = [
-  { id: "tianxiandan", weight: 20 }, // 仙靈力 +1
-  { id: "xiantian_zhong", weight: 16 }, // 仙靈力 +2
-  { id: "fu_taixu", weight: 14 }, // 太虛混元符
-  { id: "jinyuan_hujing", weight: 12 }, // 金源護道鏡
-  { id: "zhuxian_fu", weight: 12 }, // 誅仙滅魂符
-  { id: "jinyuan_ji", weight: 10 }, // 金源戮神戟
-  { id: "jy_taiyi", weight: 10 }, // 太乙金光劍
-  { id: "jy_hunyuan", weight: 10 }, // 混元仙袍
-  { id: "taixu_hunyuanjia", weight: 10 }, // 太虛混元甲
-  { id: "zaohua_jian", weight: 8 }, // 造化戮仙劍
-  { id: "xiantian_qi", weight: 8 }, // 仙靈力 +3
-  { id: "pet_tianhu", weight: 6 }, // 九尾天狐(真仙級靈寵)
-  { id: "thantian_lu", weight: 4 }, // 仙靈力 +15
-  { id: "pet_hundun", weight: 3 }, // 混沌幼獸(金仙級靈寵)
-  { id: "xuantian_zhanling_jian", weight: 2 }, // 玄天仙器(唯太乙境可用,屬性極強)
-  { id: "xuantian_hulu", weight: 2 },
-  { id: "potian_chui", weight: 2 },
-  { id: "tianhu_huaxie_ren", weight: 2 },
-  { id: "xuantian_zhanmo_jian", weight: 2 },
-  { id: "huantian_jing", weight: 2 },
-];
-export function rollOracleItem(): string {
-  const total = ORACLE_POOL.reduce((a, e) => a + e.weight, 0);
-  let roll = Math.random() * total;
-  for (const e of ORACLE_POOL) {
-    roll -= e.weight;
-    if (roll <= 0) return e.id;
-  }
-  return ORACLE_POOL[0].id;
-}
-
 // 渡劫→真仙的最終判定(天劫神靈試煉勝負後代入翻倍/減半後的機率呼叫;與 REALMS 中 dujie→feisheng 唯一銜接的一次跳境,
 // 固定走「白日飛昇」文案,不像一般突破需依 next.stage 分支)
 function resolveAscensionRoll(s: SaveData, chance: number): Modal {
@@ -1472,7 +1465,7 @@ function monsterTurn(s: SaveData, attackMult: number, counter = false): { lines:
   const defScale = s.combat.futuFloor ? Math.pow(FUTU_ATK_PER_FLOOR, s.combat.futuFloor - 1) : 1;
   const dmgBase = monsterDamageAfterDef(monAtk, def, monsterDefCoefOf(mon) * defScale);
   // 天地靈氣(5.4 版):妖獸攻擊同樣吃五行天氣(雷/煞天氣只壓制玩家仙法)
-  const wMult = elementWeatherMult(weatherAt(Date.now()).kind, mon.element);
+  const wMult = elementWeatherMult(weatherFor(s.weatherPick, Date.now()).kind, mon.element);
   let dmg = Math.max(1, Math.floor(rand(Math.floor(dmgBase * 0.8), Math.floor(dmgBase * 1.2)) * wMult));
   const enraged = Math.random() < (MONSTER_TRIPLE_ATK_CHANCE[mon.id] ?? 0);
   if (enraged) dmg *= 3;
@@ -1945,7 +1938,6 @@ export function normalizeSave(s: SaveData): void {
   if (typeof s.energy !== "number") s.energy = energyMaxOf(s);
   // 恆紀年:舊存檔沒有創建當下的紀年快照,以「現在」回填(僅為顯示用,不影響任何遊戲數值)
   if (typeof s.bornEra !== "number") s.bornEra = currentEraYears();
-  if (typeof s.oracleOffered !== "boolean") s.oracleOffered = false;
   if (!s.tengfuBag || typeof s.tengfuBag !== "object") s.tengfuBag = {};
   // 4.2 版:舊存檔的符寶袋若基礎卡片不足 BASIC_CARD_MIN 張,自動補足
   if (s.pouch && s.pouch.length > 0) s.pouch = withBasicMinimum(s.pouch);
@@ -2233,14 +2225,6 @@ function applyActionInner(
       s.age += WANDER_LIFE;
       s.day = s.age;
       s.energy -= energyCost;
-      // 天算術機緣(黑市限定,獨立於下方本次雲遊收穫判定之外,不互斥):偶爾激發一次購買機會
-      if (!s.oracleOffered && Math.random() < 0.05) {
-        s.oracleOffered = true;
-        log(
-          s,
-          "雲遊途中,忽遇一位鶴髮老者攔路,低語道:「貧道夜觀天象,算出你有一線生機——50 美利堅靈石,信則有,不信則無。」言罷飄然遠去,只留下黑市中一縷若有似無的天機。",
-        );
-      }
       const roll = Math.random();
       // 4% 遭遇金仙境超級大 BOSS
       if (roll < 0.04) {
@@ -2678,7 +2662,7 @@ function applyActionInner(
         if (Math.abs(mult - 1) > Math.abs(bestElementMult - 1)) bestElementMult = mult;
         p *= mult;
         // 天地靈氣(5.4 版):五行天氣同屬性 +20%、被克 −20%;雷/煞天氣非相關仙法 −30%
-        p *= playerWeatherMult(weatherAt(Date.now()).kind, t, elemsOf(t));
+        p *= playerWeatherMult(weatherFor(s.weatherPick, Date.now()).kind, t, elemsOf(t));
         // 蓄力連攜(3.14 版新增):上一回合若蓄力過,這整回合的傷害額外提升 activeChargeBuffPct
         if (s.combat.activeChargeBuffPct) p *= 1 + s.combat.activeChargeBuffPct;
         // 煞屬性符寶(3.19 版新增):不受煞氣傷害懲罰,反而依煞氣額外提升傷害;其餘符寶正常吃懲罰
@@ -2884,7 +2868,7 @@ function applyActionInner(
             1,
             Math.floor(
               atk * tech.power * lvlMult * mult * sectMult * weaken * shaqiMult *
-                playerWeatherMult(weatherAt(Date.now()).kind, tech, [tech.element]) *
+                playerWeatherMult(weatherFor(s.weatherPick, Date.now()).kind, tech, [tech.element]) *
                 (0.9 + Math.random() * 0.2),
             ),
           ),
@@ -3259,6 +3243,49 @@ function applyActionInner(
             ],
           },
         };
+      }
+
+      // 玄天法果(黑市限定):法力上限永久 +10%,終身僅限一顆
+      if (item.kind === "special" && itemId === "xuantian_faguo") {
+        if ((s.faguoUsed ?? 0) >= MAX_XUANTIAN_FAGUO) {
+          log(s, "你已服過【玄天法果】,其藥力早已融入丹田,再服無益。");
+          return { save: s };
+        }
+        take(s, itemId);
+        s.faguoUsed = (s.faguoUsed ?? 0) + 1;
+        s.mp = statsOf(s).mpMax;
+        log(s, "你服下【玄天法果】,一縷玄天清氣直貫丹田——法力上限永久 +10%,法力全滿!");
+        return { save: s };
+      }
+
+      // 天命果(黑市限定):氣血上限永久 +10%,最多疊加兩顆
+      if (item.kind === "special" && itemId === "tianming_guo") {
+        if ((s.tianmingStacks ?? 0) >= MAX_TIANMING_GUO) {
+          log(s, `你已服下 ${MAX_TIANMING_GUO} 顆【天命果】,肉身承受已達極限,此果暫且收好。`);
+          return { save: s };
+        }
+        take(s, itemId);
+        s.tianmingStacks = (s.tianmingStacks ?? 0) + 1;
+        s.hp = statsOf(s).hpMax;
+        log(
+          s,
+          `你服下【天命果】,命火熾盛、血氣奔湧——氣血上限永久 +10%(現已服用 ${s.tianmingStacks}/${MAX_TIANMING_GUO} 顆),氣血全滿!`,
+        );
+        return { save: s };
+      }
+
+      // 祈天盤(黑市限定):將目前時段的天地靈氣改為自選屬性,只對自己生效,時段結束即恢復
+      if (item.kind === "special" && itemId === "qitianpan") {
+        const kind = String(payload.weather ?? "") as WeatherKind;
+        if (!WEATHER_KINDS.includes(kind)) return { save: s, error: "請選擇要祈求的天地靈氣" };
+        const now = Date.now();
+        take(s, itemId);
+        s.weatherPick = { slot: weatherSlotOf(now), kind };
+        log(
+          s,
+          `你轉動【祈天盤】,口誦祈天真言——周身天地靈氣隨之一變,化為「${WEATHER_INFO[kind].name}」,直至本時段天象輪轉為止。`,
+        );
+        return { save: s };
       }
 
       // 倍力丹(黑市限定):立即回滿精力,並疊加永久 +10% 精力上限(帳號最多疊 5 顆)
@@ -3930,14 +3957,6 @@ function applyActionInner(
       }
       if (!equipToSlot(s, item)) return { save: s, error: "此物無法裝備" };
       log(s, `你將【${item.name}】${slotVerb(item.kind)}。`);
-      return { save: s };
-    }
-
-    case "dismissOracle": {
-      // 婉拒天算術機緣(不涉及金流),清除待處理旗標,鶴髮老者不再等候
-      if (!s.oracleOffered) return { save: s };
-      s.oracleOffered = false;
-      log(s, "你婉拒了老者的天算之言,轉身繼續趕路——機緣自來,不強求。");
       return { save: s };
     }
 

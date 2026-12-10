@@ -44,6 +44,7 @@ import {
   tollOf,
   monsterTraitsOf,
   WANGSHENG_REVIVES,
+  blackMarketBlockReason,
 } from "./engine";
 
 export type { SaveData, Modal, DamageEvent };
@@ -64,6 +65,7 @@ export {
   energyMaxOf,
   ENERGY_COST,
   MAX_ENERGY_POTION_STACKS,
+  blackMarketBlockReason,
   ENERGY_REGEN_PER_TICK,
   dwellingEnergyBonusOf,
   HAND_SIZE,
@@ -118,7 +120,7 @@ interface ClientState {
   save: SaveData | null;
   loot: Modal | null; // 採集/戰利品/任務彈窗
   breakResult: Modal | null; // 突破結果彈窗
-  purchaseResult: Modal | null; // 付費復活 / 黑市購買結果彈窗(Polar webhook 回報後顯示)
+  purchaseResult: Modal | null; // 付費復活 / 黑市購買結果彈窗(Stripe webhook 回報後顯示)
   busy: boolean;
   activeTab: Tab;
   mainView: MainView;

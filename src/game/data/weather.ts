@@ -64,6 +64,17 @@ export function weatherAt(ms: number): Weather {
   return { kind: override !== undefined ? override : weatherOfSlot(slot), startsAt, endsAt: startsAt + WEATHER_SLOT_MS };
 }
 
+// 祈天盤(黑市):玩家可將「目前這個時段」的天地靈氣改為自選屬性,只對自己生效,時段結束即恢復全服天氣
+export interface WeatherPick {
+  slot: number; // 生效的時段編號(weatherSlotOf)
+  kind: WeatherKind;
+}
+export const WEATHER_KINDS: WeatherKind[] = [...FIVE, "雷", "煞"];
+export function weatherFor(pick: WeatherPick | null | undefined, ms: number): Weather {
+  const w = weatherAt(ms);
+  return pick && pick.slot === weatherSlotOf(ms) ? { ...w, kind: pick.kind } : w;
+}
+
 // 某屬性在此天氣下的五行倍率(雷/煞天氣不看五行)
 export function elementWeatherMult(kind: WeatherKind | null, el: Element | undefined): number {
   if (!kind || kind === "雷" || kind === "煞" || !el) return 1;

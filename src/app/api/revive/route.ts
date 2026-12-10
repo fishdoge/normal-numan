@@ -1,24 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { SaveData } from "@/game/engine";
-import { polar, POLAR_PRODUCT_ID } from "@/lib/payments";
+import { createCheckout, REVIVAL_CHECKOUT_NAME, REVIVAL_PRICE_USD } from "@/lib/payments";
 
 export const runtime = "nodejs";
 
-// POST:玩家於死亡畫面點擊「向仙班祈禱」,向 Polar 建立一筆結帳工作階段(checkout session),
-// 回傳付款連結。以 Polar 回傳的 checkout.id 作為本次請求的 token,復活的實際套用一律等
-// /api/webhooks/polar 收到已驗證的付款成功通知後才會執行,此處僅登記請求、不涉及信任前端。
+// POST:玩家於死亡畫面點擊「向仙班祈禱」,向 Stripe 建立一筆 Checkout Session(信用卡 / Link),
+// 回傳付款連結。以 Stripe 回傳的 session.id 作為本次請求的 token,復活的實際套用一律等
+// /api/webhooks/stripe 收到已驗證的付款成功通知後才會執行,此處僅登記請求、不涉及信任前端。
 export async function POST(req: NextRequest) {
   await ensureSchema();
   const user = await userFromToken(req.cookies.get("session")?.value);
   if (!user) return NextResponse.json({ error: "未登入" }, { status: 401 });
-
-  if (!POLAR_PRODUCT_ID) {
-    return NextResponse.json(
-      { error: "伺服器尚未設定付款商品(POLAR_PRODUCT_ID),請聯繫管理員。" },
-      { status: 500 },
-    );
-  }
 
   const userRows = await sql`SELECT revival_used FROM users WHERE id = ${user.id}`;
   if ((userRows[0] as { revival_used: boolean } | undefined)?.revival_used) {
@@ -36,14 +29,16 @@ export async function POST(req: NextRequest) {
 
   let checkout;
   try {
-    checkout = await polar.checkouts.create({
-      products: [POLAR_PRODUCT_ID],
-      successUrl: `${req.nextUrl.origin}/?revived=1&checkout_id={CHECKOUT_ID}`,
-      externalCustomerId: String(user.id),
+    checkout = await createCheckout({
+      name: REVIVAL_CHECKOUT_NAME,
+      priceUsd: REVIVAL_PRICE_USD,
+      userId: user.id,
+      successUrl: `${req.nextUrl.origin}/?revived=1&checkout_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${req.nextUrl.origin}/`,
       metadata: { revival_user_id: String(user.id) },
     });
   } catch (err) {
-    console.error("[revive] 建立 Polar 結帳工作階段失敗", err);
+    console.error("[revive] 建立 Stripe Checkout Session 失敗", err);
     return NextResponse.json({ error: "付款服務暫時無法使用,請稍後再試。" }, { status: 502 });
   }
 

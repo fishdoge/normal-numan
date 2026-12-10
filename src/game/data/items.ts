@@ -107,6 +107,9 @@ export const ITEMS: ItemDef[] = [
 
   // ── 黑市限定(美利堅靈石購入,不可煉製/坊市不售) ──
   { id: "beilidan", name: "倍力丹", kind: "special", desc: "西域秘法煉成的奇丹。", effect: "精力立即全滿,精力上限永久 +10%(最多疊加 5 顆)", price: 0 },
+  { id: "xuantian_faguo", name: "玄天法果", kind: "special", desc: "玄天靈根所結的仙果,果肉內蘊一縷玄天清氣。", effect: "法力立即全滿,法力上限永久 +10%(終身限服一顆)", price: 0 },
+  { id: "tianming_guo", name: "天命果", kind: "special", desc: "生於天命之地的奇果,可壯命火、厚血氣。", effect: "氣血立即全滿,氣血上限永久 +10%(最多服用 2 顆)", price: 0 },
+  { id: "qitianpan", name: "祈天盤", kind: "special", desc: "上古祭司祈天所用的羅盤,能撥動一方天象。", effect: "將目前時段的天地靈氣改為自選屬性(僅對自己生效,時段輪轉後恢復)", price: 0 },
 
   // ── 丹藥 ──
   { id: "huanglongdan", name: "黃龍丹", kind: "pill", desc: "煉氣期修士常用的補氣丹藥。", price: 30, exp: 40 },

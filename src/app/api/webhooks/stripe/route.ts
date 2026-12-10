@@ -1,53 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
-import { validateEvent, WebhookVerificationError } from "@polar-sh/sdk/webhooks";
+import type Stripe from "stripe";
 import { sql, ensureSchema } from "@/lib/db";
-import { reviveSave, give, rollOracleItem, SaveData } from "@/game/engine";
+import { stripe } from "@/lib/payments";
+import { reviveSave, give, SaveData } from "@/game/engine";
 
 export const runtime = "nodejs";
 
-// POST:Polar 付款結果回呼——向仙班祈禱(付費復活)、黑市購買(消耗型命器/玄命果/倍力丹)、
-// 天算術(雲遊四海機緣)共用同一個端點,唯一權威觸發點,一律以此為準,絕不信任前端自報「已付款」。
-// 請至 Polar 後台 Settings > Webhooks 新增此網址,訂閱 order.paid 事件,並把顯示出來的
-// Webhook Secret 填入環境變數 POLAR_WEBHOOK_SECRET。Polar 對送達失敗的請求會自動重送,
-// 故整段邏輯務必冪等(見下方以 *_requests.status 欄位做的原子搶佔)。
+// POST:Stripe 付款結果回呼——向仙班祈禱(付費復活)、黑市購買共用同一個端點,
+// 唯一權威觸發點,一律以此為準,絕不信任前端自報「已付款」。
+// 請至 Stripe 後台 Developers > Webhooks 新增 https://<你的網域>/api/webhooks/stripe,
+// 訂閱 checkout.session.completed 與 checkout.session.async_payment_succeeded 事件,
+// 並把 Signing secret(whsec_...)填入環境變數 STRIPE_WEBHOOK_SECRET。
+// Stripe 對送達失敗的請求會自動重送,故整段邏輯務必冪等(見下方以 *_requests.status 欄位做的原子搶佔)。
 export async function POST(req: NextRequest) {
   await ensureSchema();
 
-  const secret = process.env.POLAR_WEBHOOK_SECRET;
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
-    console.error("[webhooks/polar] 缺少 POLAR_WEBHOOK_SECRET 環境變數,拒絕處理");
+    console.error("[webhooks/stripe] 缺少 STRIPE_WEBHOOK_SECRET 環境變數,拒絕處理");
     return NextResponse.json({ error: "伺服器未設定" }, { status: 500 });
   }
 
-  const rawBody = await req.text();
-  const headers: Record<string, string> = {};
-  req.headers.forEach((value, key) => {
-    headers[key] = value;
-  });
+  const signature = req.headers.get("stripe-signature");
+  if (!signature) return NextResponse.json({ error: "缺少簽章" }, { status: 400 });
 
-  let event;
+  const rawBody = await req.text();
+  let event: Stripe.Event;
   try {
-    event = validateEvent(rawBody, headers, secret);
-  } catch (err) {
-    if (err instanceof WebhookVerificationError) {
-      return NextResponse.json({ error: "簽章驗證失敗" }, { status: 400 });
-    }
-    return NextResponse.json({ error: "payload 格式錯誤" }, { status: 400 });
+    event = stripe().webhooks.constructEvent(rawBody, signature, secret);
+  } catch {
+    return NextResponse.json({ error: "簽章驗證失敗" }, { status: 400 });
   }
 
-  // 目前只用得到「訂單付款完成」事件,其餘事件類型一律直接確認收到、不處理
-  if (event.type !== "order.paid") {
+  // 只處理「結帳完成」事件;信用卡 / Link 為同步付款,completed 時 payment_status 即為 paid。
+  // 若日後開放延遲到帳的付款方式,async_payment_succeeded 會在真正入帳時再送一次。
+  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") {
     return NextResponse.json({ ok: true, skipped: "wrong event type" });
   }
 
-  const order = event.data;
-  const token = order.checkoutId;
-  if (!order.paid || !token) {
-    return NextResponse.json({ ok: true, skipped: "not a paid order" });
+  const session = event.data.object as Stripe.Checkout.Session;
+  if (session.payment_status !== "paid") {
+    return NextResponse.json({ ok: true, skipped: "not paid yet" });
   }
+  const token = session.id;
 
   // 原子搶佔本次請求(冪等關鍵:webhook 可能重送,僅第一次成功搶到 pending 狀態的呼叫會真正執行)。
-  // 三張表共用 Polar 產生的全域唯一 checkout id 當 token,依序嘗試復活 → 黑市購買 → 天算術。
+  // 兩張表共用 Stripe 產生的全域唯一 Checkout Session id 當 token,依序嘗試復活 → 黑市購買。
   const revivalClaim = await sql`
     UPDATE revival_requests SET status = 'processing', updated_at = now()
     WHERE token = ${token} AND status = 'pending'
@@ -63,14 +61,6 @@ export async function POST(req: NextRequest) {
   if (purchaseClaim.length) {
     const row = purchaseClaim[0] as { user_id: number; item_id: string };
     return await handlePurchase(token, row.user_id, row.item_id);
-  }
-
-  const oracleClaim = await sql`
-    UPDATE oracle_requests SET status = 'processing', updated_at = now()
-    WHERE token = ${token} AND status = 'pending'
-    RETURNING user_id`;
-  if (oracleClaim.length) {
-    return await handleOracle(token, (oracleClaim[0] as { user_id: number }).user_id);
   }
 
   return NextResponse.json({ ok: true, skipped: "already processed or unknown token" });
@@ -114,22 +104,4 @@ async function handlePurchase(token: string, userId: number, itemId: string) {
   await sql`UPDATE item_purchase_requests SET status = 'done', updated_at = now() WHERE token = ${token}`;
 
   return NextResponse.json({ ok: true, granted: itemId });
-}
-
-async function handleOracle(token: string, userId: number) {
-  const saveRows = await sql`SELECT data FROM saves WHERE user_id = ${userId}`;
-  const save = (saveRows[0] as { data: SaveData } | undefined)?.data;
-  if (!save) {
-    await sql`UPDATE oracle_requests SET status = 'failed', updated_at = now() WHERE token = ${token}`;
-    return NextResponse.json({ ok: true, note: "no save to grant item to; needs manual follow-up" });
-  }
-
-  // 隨機抽出的道具在付款成功「當下」才決定,不可能被前端預先得知或操弄
-  const rolledId = rollOracleItem();
-  give(save, rolledId, 1);
-  save.oracleOffered = false;
-  await sql`UPDATE saves SET data = ${JSON.stringify(save)}::jsonb, updated_at = now() WHERE user_id = ${userId}`;
-  await sql`UPDATE oracle_requests SET status = 'done', updated_at = now() WHERE token = ${token}`;
-
-  return NextResponse.json({ ok: true, granted: rolledId });
 }

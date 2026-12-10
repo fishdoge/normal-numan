@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { itemById } from "@/game/data/items";
-import { polar, blackMarketItemOf } from "@/lib/payments";
-import { MAX_ENERGY_POTION_STACKS, SaveData } from "@/game/engine";
+import { createCheckout, blackMarketItemOf, blackMarketCheckoutName } from "@/lib/payments";
+import { blackMarketBlockReason, SaveData } from "@/game/engine";
 
 export const runtime = "nodejs";
 
-// POST:{ itemId }——玩家於黑市點擊「購買」,向 Polar 建立結帳工作階段。
-// 實際發放道具一律等 /api/webhooks/polar 收到已驗證的付款成功通知後才會執行,此處僅登記請求。
+// POST:{ itemId }——玩家於黑市點擊「購買」,向 Stripe 建立 Checkout Session(信用卡 / Link)。
+// 實際發放道具一律等 /api/webhooks/stripe 收到已驗證的付款成功通知後才會執行,此處僅登記請求。
 export async function POST(req: NextRequest) {
   await ensureSchema();
   const user = await userFromToken(req.cookies.get("session")?.value);
@@ -17,28 +17,25 @@ export async function POST(req: NextRequest) {
   const bm = blackMarketItemOf(itemId);
   if (!bm) return NextResponse.json({ error: "無此黑市商品" }, { status: 400 });
 
-  // 倍力丹疊加已達上限時直接拒絕這筆付款請求,避免玩家真的花錢卻拿到用不了的道具
-  if (itemId === "beilidan") {
-    const saveRows = await sql`SELECT data FROM saves WHERE user_id = ${user.id}`;
-    const save = (saveRows[0] as { data: SaveData } | undefined)?.data;
-    if ((save?.energyPotionStacks ?? 0) >= MAX_ENERGY_POTION_STACKS) {
-      return NextResponse.json(
-        { error: `倍力丹已疊加至上限(${MAX_ENERGY_POTION_STACKS} 顆),無需再購買。` },
-        { status: 400 },
-      );
-    }
-  }
+  // 已服用 + 持有達上限(倍力丹 / 玄天法果 / 天命果)時直接拒絕這筆付款請求,避免玩家真的花錢卻拿到用不了的道具
+  const saveRows = await sql`SELECT data FROM saves WHERE user_id = ${user.id}`;
+  const save = (saveRows[0] as { data: SaveData } | undefined)?.data;
+  const blocked = blackMarketBlockReason(save, itemId);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 400 });
 
   let checkout;
   try {
-    checkout = await polar.checkouts.create({
-      products: [bm.productId],
-      successUrl: `${req.nextUrl.origin}/?purchased=1&checkout_id={CHECKOUT_ID}`,
-      externalCustomerId: String(user.id),
+    checkout = await createCheckout({
+      name: blackMarketCheckoutName(itemId),
+      description: itemById(itemId)?.effect ?? itemById(itemId)?.desc,
+      priceUsd: bm.priceUsd,
+      userId: user.id,
+      successUrl: `${req.nextUrl.origin}/?purchased=1&checkout_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${req.nextUrl.origin}/`,
       metadata: { purchase_user_id: String(user.id), item_id: itemId },
     });
   } catch (err) {
-    console.error("[blackmarket] 建立 Polar 結帳工作階段失敗", err);
+    console.error("[blackmarket] 建立 Stripe Checkout Session 失敗", err);
     return NextResponse.json({ error: "付款服務暫時無法使用,請稍後再試。" }, { status: 502 });
   }
 

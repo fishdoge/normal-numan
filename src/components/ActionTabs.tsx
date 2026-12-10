@@ -18,6 +18,7 @@ import {
   monsterHpOf,
   monsterAtkOf,
   geoDropsOf,
+  blackMarketBlockReason,
 } from "@/game/store";
 import { MONSTERS, RECIPES } from "@/game/data/world";
 import {
@@ -38,6 +39,7 @@ import { REALMS } from "@/game/data/realms";
 import { SECTS } from "@/game/data/sects";
 import { techById } from "@/game/data/techniques";
 import { BLACK_MARKET_CATALOG } from "@/game/data/blackMarket";
+import { WEATHER_KINDS, WEATHER_INFO, weatherEffectText } from "@/game/data/weather";
 import { ITEM_SECTIONS } from "@/game/data/itemSections";
 import {
   ELEMENT_COLOR,
@@ -136,6 +138,7 @@ function BagTab() {
   const entries = Object.entries(s.inventory);
   const [filter, setFilter] = useState<DictKey | "filterAll">("filterAll");
   const [pouchAmount, setPouchAmount] = useState(1000);
+  const [qitianOpen, setQitianOpen] = useState(false);
   const hasPouch = (s.inventory["qiankun_dai"] ?? 0) > 0;
   if (entries.length === 0) return <p className="text-faded text-sm">{t("bagEmpty")}</p>;
 
@@ -184,6 +187,27 @@ function BagTab() {
           </span>
           <p className="text-xs text-faded">{itemDisplayDesc(item, lang)}</p>
           {statLine && <p className="text-xs text-cream/80 mt-0.5 font-mono">{statLine}</p>}
+          {id === "qitianpan" && qitianOpen && (
+            <div className="mt-1.5">
+              <p className="text-xs text-fuchsia-300">{t("qitianPickTitle")}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {WEATHER_KINDS.map((k) => (
+                  <button
+                    key={k}
+                    className="btn text-xs"
+                    disabled={busy}
+                    title={weatherEffectText(k)}
+                    onClick={() => {
+                      setQitianOpen(false);
+                      act("useItem", { itemId: id, weather: k });
+                    }}
+                  >
+                    {WEATHER_INFO[k].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         <div className="flex gap-1.5 shrink-0 ml-3">
           {(item.kind === "pill" || item.kind === "herb") && (
@@ -248,6 +272,24 @@ function BagTab() {
               {t("btnOpenCantu")}
             </button>
           )}
+          {item.kind === "special" && ["beilidan", "xuantian_faguo", "tianming_guo"].includes(id) && (
+            <button
+              className="btn border-fuchsia-400/60 text-fuchsia-300"
+              disabled={busy}
+              onClick={() => act("useItem", { itemId: id })}
+            >
+              {t("btnUse")}
+            </button>
+          )}
+          {item.kind === "special" && id === "qitianpan" && (
+            <button
+              className="btn border-fuchsia-400/60 text-fuchsia-300"
+              disabled={busy}
+              onClick={() => setQitianOpen((v) => !v)}
+            >
+              {t("btnUseQitian")}
+            </button>
+          )}
           {item.kind === "special" && id === "tongtian_ling" && (
             <button
               className="btn border-fuchsia-400/60 text-fuchsia-300"
@@ -260,7 +302,18 @@ function BagTab() {
           {item.kind === "special" &&
             !item.xianli &&
             !item.mapEncounter &&
-            !["jinhundan", "xiantian_zaohuadan", "zenglingzhu", "lianshenshu", "tongtian_ling", "jieyu_cantu"].includes(id) && (
+            ![
+              "jinhundan",
+              "xiantian_zaohuadan",
+              "zenglingzhu",
+              "lianshenshu",
+              "tongtian_ling",
+              "jieyu_cantu",
+              "beilidan",
+              "xuantian_faguo",
+              "tianming_guo",
+              "qitianpan",
+            ].includes(id) && (
               <span className="chip text-fuchsia-400 border-fuchsia-400/50 self-center">
                 {t("autoOnCondition")}
               </span>
@@ -956,11 +1009,9 @@ function CraftTab() {
   );
 }
 
-// 黑市:消耗型命器(地命符/天運符/天極符)+ 玄命果,皆以 USD 透過 Polar 購買,買到即直接加入儲物袋
+// 黑市:玄命果 / 倍力丹 / 玄天法果 / 天命果 / 祈天盤,皆以 USD 透過 Stripe(信用卡 / Link)購買,買到即直接加入儲物袋
 function BlackMarketSection() {
   const s = useGame((x) => x.save)!;
-  const act = useGame((x) => x.act);
-  const busy = useGame((x) => x.busy);
   const setSave = useGame((x) => x.setSave);
   const setPurchaseResult = useGame((x) => x.setPurchaseResult);
   const lang = useGame((x) => x.language);
@@ -968,59 +1019,13 @@ function BlackMarketSection() {
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [oracleBuying, setOracleBuying] = useState(false);
-  const oraclePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(
     () => () => {
       if (pollRef.current) clearInterval(pollRef.current);
-      if (oraclePollRef.current) clearInterval(oraclePollRef.current);
     },
     [],
   );
-
-  const buyOracle = async () => {
-    setErr("");
-    try {
-      const res = await fetch("/api/oracle", { method: "POST" });
-      const j = await res.json();
-      if (!res.ok) {
-        setErr(j.error ?? t("buyFailGeneric"));
-        return;
-      }
-      window.open(j.url, "_blank", "noopener");
-      setOracleBuying(true);
-      oraclePollRef.current = setInterval(async () => {
-        try {
-          const r = await (await fetch(`/api/oracle?token=${j.token}`)).json();
-          if (r.status === "done") {
-            if (oraclePollRef.current) clearInterval(oraclePollRef.current);
-            const saveRes = await (await fetch("/api/save")).json();
-            if (saveRes.save) setSave(saveRes.save);
-            setOracleBuying(false);
-            setPurchaseResult({
-              success: true,
-              title: t("purchaseSuccessTitle"),
-              lines: [t("oracleDelivered")],
-            });
-          } else if (r.status === "failed") {
-            if (oraclePollRef.current) clearInterval(oraclePollRef.current);
-            setErr(t("purchaseFailErr"));
-            setOracleBuying(false);
-            setPurchaseResult({
-              success: false,
-              title: t("purchaseFailTitle"),
-              lines: [t("purchaseFailLine")],
-            });
-          }
-        } catch {
-          /* 靜默重試 */
-        }
-      }, 3000);
-    } catch {
-      setErr(t("netErr"));
-    }
-  };
 
   const buy = async (itemId: string) => {
     setErr("");
@@ -1072,28 +1077,6 @@ function BlackMarketSection() {
   return (
     <div className="space-y-2">
       <p className="text-xs text-faded">{t("blackMarketNote")}</p>
-      {s.oracleOffered && (
-        <div className="border border-amber-300/50 bg-amber-300/5 rounded-sm p-2.5">
-          <span className="font-bold text-amber-300">{t("oracleTitle")}</span>
-          <p className="text-xs text-faded mt-1">{t("oracleDesc")}</p>
-          <div className="mt-2 flex gap-2">
-            <button
-              className="btn shrink-0 border-amber-300/60 text-amber-300 hover:bg-amber-300/15"
-              disabled={oracleBuying}
-              onClick={buyOracle}
-            >
-              {oracleBuying ? t("payingBtn") : t("oracleBuyBtn")}
-            </button>
-            <button
-              className="btn shrink-0"
-              disabled={busy || oracleBuying}
-              onClick={() => act("dismissOracle")}
-            >
-              {t("oracleDismissBtn")}
-            </button>
-          </div>
-        </div>
-      )}
       {BLACK_MARKET_CATALOG.map(({ itemId, priceUsd }) => {
         const item = itemById(itemId);
         if (!item) return null;
@@ -1127,9 +1110,9 @@ function BlackMarketSection() {
             </div>
             <button
               className="btn shrink-0 ml-3 border-fuchsia-400/60 text-fuchsia-300 hover:bg-fuchsia-400/15"
-              disabled={buyingId === itemId}
+              disabled={buyingId === itemId || !!blackMarketBlockReason(s, itemId)}
               onClick={() => buy(itemId)}
-              title={`USD ${priceUsd}`}
+              title={blackMarketBlockReason(s, itemId) ?? `USD ${priceUsd}`}
             >
               {buyingId === itemId ? t("payingBtn") : `${priceUsd} ${t("usSpiritStones")}`}
             </button>

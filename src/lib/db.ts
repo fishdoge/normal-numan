@@ -88,7 +88,7 @@ export function ensureSchema() {
       )`;
       // 向仙班祈禱 · 六道輪迴盤(付費復活):終身僅可使用一次,用過即永久失效,不因轉世重修而重置
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS revival_used BOOLEAN NOT NULL DEFAULT false`;
-      // 每次點擊「向仙班祈禱」建立一筆待付款請求,token = Polar checkout session id,貫穿付款流程與 webhook 回呼,
+      // 每次點擊「向仙班祈禱」建立一筆待付款請求,token = Stripe Checkout Session id,貫穿付款流程與 webhook 回呼,
       // pending → processing(webhook 已收到、原子搶佔中)→ done(已成功復活)/ failed(付款成功但無法套用,需人工處理)
       await sql`CREATE TABLE IF NOT EXISTS revival_requests (
         token TEXT PRIMARY KEY,
@@ -97,21 +97,12 @@ export function ensureSchema() {
         created_at TIMESTAMPTZ DEFAULT now(),
         updated_at TIMESTAMPTZ DEFAULT now()
       )`;
-      // 黑市購買(消耗型命器/玄命果,皆以 USD 透過 Polar 購買):token = Polar checkout session id,
+      // 黑市購買(以 USD 透過 Stripe 購買):token = Stripe Checkout Session id,
       // 狀態機與 revival_requests 相同(pending → processing → done / failed)
       await sql`CREATE TABLE IF NOT EXISTS item_purchase_requests (
         token TEXT PRIMARY KEY,
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         item_id TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pending',
-        created_at TIMESTAMPTZ DEFAULT now(),
-        updated_at TIMESTAMPTZ DEFAULT now()
-      )`;
-      // 天算術(雲遊四海機緣觸發的黑市限定購買):token = Polar checkout session id,狀態機同上,
-      // 唯一差異是發放的道具由伺服器在 webhook 收到付款成功時隨機抽出(見 engine.ts 的 rollOracleItem)
-      await sql`CREATE TABLE IF NOT EXISTS oracle_requests (
-        token TEXT PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         status TEXT NOT NULL DEFAULT 'pending',
         created_at TIMESTAMPTZ DEFAULT now(),
         updated_at TIMESTAMPTZ DEFAULT now()

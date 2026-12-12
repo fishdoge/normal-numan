@@ -23,16 +23,18 @@ function at(id: string): SaveData {
 }
 
 describe("境界結構", () => {
-  it("真仙、金仙、太乙各三期,依序排列,氣血與攻擊逐期提高", () => {
+  it("真仙、金仙、太乙各三期,依序排列;同一大境界前中後期的氣血、攻擊、法力相同", () => {
     const xian = REALMS.filter((r) => r.stage >= 10);
     expect(xian.map((r) => r.name)).toEqual([
       "真仙境 前期", "真仙境 中期", "真仙境 後期",
       "金仙境 前期", "金仙境 中期", "金仙境 後期",
       "太乙境 前期", "太乙境 中期", "太乙境 後期",
     ]);
-    for (let i = 1; i < xian.length; i++) {
-      expect(xian[i].hpMax, xian[i].id).toBeGreaterThan(xian[i - 1].hpMax);
-      expect(xian[i].atk, xian[i].id).toBeGreaterThan(xian[i - 1].atk);
+    // 數值沿用 5.4 版的單一境界
+    const base: Record<number, [number, number]> = { 10: [500000, 30000], 11: [1200000, 50000], 12: [2000000, 120000] };
+    for (const r of xian) {
+      expect([r.hpMax, r.atk], r.id).toEqual(base[r.stage]);
+      expect(r.mpMax, r.id).toBe(xian.find((x) => x.stage === r.stage)!.mpMax);
     }
   });
   it("突破丹與成功率:真仙丹、金仙丹、太乙丹;前→中 65%、中→後 40%;後期為 0", () => {

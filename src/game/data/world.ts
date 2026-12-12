@@ -691,3 +691,23 @@ for (const m of MONSTERS) {
   m.drops = [...m.drops, ...add];
 }
 MONSTERS.find((m) => m.id === "lord_zhongtu")!.drops.push({ id: GUHUOJIN_TREASURE.id, chance: 0.05 });
+
+// 5.5 版:仙界小境界突破丹——真仙丹(北寒/金源/茶水)、金仙丹(蠻荒/真魔/輪迴)、太乙丹(灰仙/積菱/中土);
+// 一般妖獸 1%,菁英、地域王、派系巡守 12%,道祖 50%(太乙丹)
+const BREAK_PILL_OF_ZONE: Record<string, string> = {
+  beihan: "zhenxiandan",
+  jinyuan: "zhenxiandan",
+  chashui: "zhenxiandan",
+  manhuang: "jinxiandan",
+  zhenmo: "jinxiandan",
+  lunhui: "jinxiandan",
+  huixian: "taiyidan",
+  jiling: "taiyidan",
+  zhongtu: "taiyidan",
+};
+for (const m of MONSTERS) {
+  const pill = m.id.startsWith("daozu_") ? "taiyidan" : BREAK_PILL_OF_ZONE[XIAN_ZONE_OF_MONSTER.get(m.id) ?? ""];
+  if (!pill || m.drops.some((d) => d.id === pill)) continue;
+  const chance = m.id.startsWith("daozu_") ? 0.5 : m.isLord || m.elite || m.id.startsWith("guard_") ? 0.12 : 0.01;
+  m.drops.push({ id: pill, chance });
+}

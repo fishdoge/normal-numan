@@ -583,7 +583,9 @@ export const DICT = {
     taiyiDesc:
       "浮屠塔登臨第 20 層後開啟。集滿蠻荒異界四大地域王(天狐/真龍/霸下/黑眼貔貅)身隕所遺的太乙精魂,金仙可於此突破【太乙境】,並為宗門帶來 +120% 額外戰鬥傷害。",
     taiyiBtn: "飛 升 太 乙",
-    taiyiBtnLocked: "唯金仙可於太乙殿突破",
+    taiyiBtnLocked: "唯金仙後期可於太乙殿突破",
+    breakNeedPill: "需要【{item}】方能突破",
+    futuImmuneChip: "此番幻象免疫 {el} 屬性傷害",
     sectHallTooltip: "開啟宗門獨立頁面",
     tongtianTooltip: "開啟通天閣,與其他真仙一較高下",
     tongtianOnlineDesc: "以下是目前在通天閣待命的真仙道友,發起挑戰後即刻開戰,傷害降為 20 分之一,先手/後手輪流出招,每回合有 20 秒可以思考。",
@@ -1296,7 +1298,9 @@ export const DICT = {
     taiyiDesc:
       "Unlocks after reaching floor 20 of the Pagoda. Collect the Taiyi Essence Souls left by all four Wildlands regional lords (Heaven Fox / True Dragon / Baxia / Black-Eyed Pixiu) — a Golden Immortal may then break through to the Taiyi Realm here, granting the sect +120% extra combat damage.",
     taiyiBtn: "Ascend to the Taiyi Realm",
-    taiyiBtnLocked: "Only Golden Immortals may break through at the Taiyi Hall",
+    taiyiBtnLocked: "Only Late Golden Immortals may break through at the Taiyi Hall",
+    breakNeedPill: "Requires {item} to break through",
+    futuImmuneChip: "Immune to {el} damage this time",
     sectHallTooltip: "Open the Sect page",
     tongtianTooltip: "Open Tongtian Pavilion to duel other true immortals",
     tongtianOnlineDesc: "True immortals currently waiting in Tongtian Pavilion. Challenging starts the duel immediately — damage is reduced to 1/20, players take alternating turns (first move / second move), and each turn gives 20 seconds to act.",

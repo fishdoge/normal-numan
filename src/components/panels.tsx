@@ -171,10 +171,10 @@ export function RealmProgressPanel() {
             disabled={
               inCombat ||
               busy ||
-              REALMS[s.realmIdx]?.id !== "jinxian_realm" ||
+              REALMS[s.realmIdx]?.id !== "jinxian_realm_3" ||
               TAIYI_SOULS.some((ts) => (s.inventory[ts.id] ?? 0) < 1)
             }
-            title={REALMS[s.realmIdx]?.id !== "jinxian_realm" ? t("taiyiBtnLocked") : ""}
+            title={REALMS[s.realmIdx]?.id !== "jinxian_realm_3" ? t("taiyiBtnLocked") : ""}
             onClick={() => act("ascendTaiyi")}
           >
             {t("taiyiBtn")}
@@ -850,6 +850,11 @@ export function CombatPanel() {
             <h2>{displayName}</h2>
             <p>{monsterDisplayDesc(mon, lang)}</p>
             <WeatherBadge />
+            {combat.futuImmune && (
+              <span className={`chip ml-1.5 ${ELEMENT_COLOR[combat.futuImmune] ?? ""}`}>
+                {t("futuImmuneChip").replace("{el}", combat.futuImmune)}
+              </span>
+            )}
             {monsterTraitsOf(mon.id).length > 0 && (
               <ul className="battle-traits">
                 {monsterTraitsOf(mon.id).map((tr) => (

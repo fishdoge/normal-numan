@@ -14,7 +14,8 @@ import {
   Modal,
 } from "@/game/store";
 import { formatStones, xianExpMilestone } from "@/game/types";
-import { REALMS } from "@/game/data/realms";
+import { REALMS, REALM_BREAK_PILL } from "@/game/data/realms";
+import { itemById } from "@/game/data/items";
 import { CHANGELOG } from "@/game/data/changelog";
 import { REVIVAL_PRICE_USD } from "@/game/data/blackMarket";
 import { currentEraYears, eraLabelText } from "@/game/data/eraTime";
@@ -245,8 +246,11 @@ function CultivationBar({
   const expNeed = realm.expNeed;
   const needsZhenxian = realm.id === "dujie";
   const hasZhenxian = (s.inventory["zhenxiandan"] ?? 0) >= 1;
-  const expReady = s.exp >= expNeed;
-  const canBreak = expReady && (!needsZhenxian || hasZhenxian);
+  // 5.5 版:仙界小境界(前→中、中→後)以丹藥突破,不看修為;各大境界後期另有機緣,此處不能突破
+  const breakPill = REALM_BREAK_PILL[realm.id];
+  const hasPill = !!breakPill && (s.inventory[breakPill] ?? 0) >= 1;
+  const expReady = breakPill ? true : realm.stage < 10 && s.exp >= expNeed;
+  const canBreak = breakPill ? hasPill : expReady && (!needsZhenxian || hasZhenxian);
   const cost = cultCostOf(s);
   const chance = breakChanceOf(s);
   const energy = s.energy ?? 0;
@@ -298,7 +302,9 @@ function CultivationBar({
       )}
     </>
   );
-  const breakTitle = !expReady
+  const breakTitle = breakPill && !hasPill
+    ? t("breakNeedPill").replace("{item}", itemById(breakPill).name)
+    : !expReady
     ? t("breakNeedExp").replace("{n}", String(expNeed))
     : needsZhenxian && !hasZhenxian
       ? t("breakNeedZhenxian")

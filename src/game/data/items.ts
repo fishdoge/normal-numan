@@ -278,7 +278,10 @@ export const ITEMS: ItemDef[] = [
   { id: "tianjifu", name: "天極符", kind: "mingqi", desc: "黑市秘傳的命符,符紋隱有天機。", price: 0, dropOnly: true, breakBonus: 0.08, consumable: true },
 
   // ── 真仙丹(渡劫飛昇必備,唯太古龍祖、九龍獄墮落真仙馬良掉落;嘗試突破時無論成敗皆消耗) ──
-  { id: "zhenxiandan", name: "真仙丹", kind: "special", desc: "太古龍祖精血凝成的無上奇丹。", effect: "渡劫期飛昇必備;服下引來天劫神靈試煉,勝則飛昇機率翻倍、敗則減半,無論成敗皆會耗盡", price: 0 },
+  { id: "zhenxiandan", name: "真仙丹", kind: "special", desc: "太古龍祖精血凝成的無上奇丹。", effect: "渡劫期飛昇必備;服下引來天劫神靈試煉,勝則飛昇機率翻倍、敗則減半,無論成敗皆會耗盡。真仙前期→中期(65%)、中期→後期(40%)亦以此丹突破,無論成敗皆會耗盡", price: 0 },
+  // 5.5 版:金仙、太乙的小境界突破丹(前→中 65%、中→後 40%,無論成敗皆會耗盡)
+  { id: "jinxiandan", name: "金仙丹", kind: "special", desc: "蠻荒、真魔、輪迴諸界凶獸精元凝成的金色仙丹,丹紋如金鑄。", effect: "金仙前期→中期(65%)、中期→後期(40%)突破所需;無論成敗皆會耗盡", price: 0, reqStage: 10, dropOnly: true },
+  { id: "taiyidan", name: "太乙丹", kind: "special", desc: "灰仙、積菱、中土諸域至強妖獸的本源凝成的太乙仙丹,丹中自有一方小天地。", effect: "太乙前期→中期(65%)、中期→後期(40%)突破所需;無論成敗皆會耗盡", price: 0, reqStage: 10, dropOnly: true },
 
   // ── 煉神術(2.14 版新增,九龍獄墮落真仙馬良極稀有掉落,終身限用一次) ──
   { id: "lianshenshu", name: "煉神術", kind: "special", desc: "墮落真仙馬良殞落前留下的殘卷,記載脫胎換骨的煉神秘法。", effect: "精力上限永久 ×2(終身限用一次)", price: 0 },

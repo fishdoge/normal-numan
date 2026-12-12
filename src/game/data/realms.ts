@@ -50,6 +50,30 @@ export const REALMS: Realm[] = MAJORS.flatMap((M, i) =>
   })),
 );
 
+// 仙界大境界(5.5 版拆前中後期):前期數值沿用原本的單一境界,中/後期逐步往下一大境界靠近
+const XIAN_MAJORS = [
+  { id: "feisheng", name: "真仙境", stage: 10, hp: 500000, atk: 30000, pill: "zhenxiandan" },
+  { id: "jinxian_realm", name: "金仙境", stage: 11, hp: 1200000, atk: 50000, pill: "jinxiandan" },
+  { id: "taiyi_realm", name: "太乙境", stage: 12, hp: 2000000, atk: 120000, pill: "taiyidan" },
+];
+// [名稱, 氣血倍率, 攻擊倍率, 突破成功率]
+const XIAN_MINORS: [string, number, number, number][] = [
+  ["前期", 1, 1, 0.65],
+  ["中期", 1.3, 1.25, 0.4],
+  ["後期", 1.6, 1.5, 0],
+];
+// 小境界突破所需丹藥(渡劫飛昇的真仙丹另由天劫試煉處理,見 engine.ts breakthrough)
+export const REALM_BREAK_PILL: Record<string, string> = Object.fromEntries(
+  XIAN_MAJORS.flatMap((M) => [
+    [M.id, M.pill],
+    [`${M.id}_2`, M.pill],
+  ]),
+);
+// 舊版(5.4 以前)境界序號 25/26/27 分別是真仙/金仙/太乙;5.5 版插入中後期後,舊存檔由 normalizeSave 依此轉換
+export const LEGACY_XIAN_REALM_IDS = ["feisheng", "jinxian_realm", "taiyi_realm"];
+export const LEGACY_XIAN_REALM_BASE = 25;
+export const REALM_SCHEMA = 2;
+
 REALMS.push(
   {
     id: "dujie",
@@ -62,37 +86,20 @@ REALMS.push(
     breakChance: 0.3,
     lifespan: 100000,
   },
-  {
-    id: "feisheng",
-    name: "真仙境(已飛昇)",
-    stage: 10,
-    expNeed: 9999999999,
-    hpMax: 500000,
-    mpMax: nextMp(true),
-    atk: 30000,
-    breakChance: 0,
-    lifespan: 99999999, // 仙人無壽
-  },
-  {
-    id: "jinxian_realm",
-    name: "金仙境",
-    stage: 11,
-    expNeed: 9999999999,
-    hpMax: 1200000,
-    mpMax: nextMp(true),
-    atk: 50000,
-    breakChance: 0,
-    lifespan: 99999999, // 金仙超脫,以金魂丹自真仙突破而成
-  },
-  {
-    id: "taiyi_realm",
-    name: "太乙境",
-    stage: 12,
-    expNeed: 9999999999,
-    hpMax: 2000000,
-    mpMax: nextMp(true),
-    atk: 120000,
-    breakChance: 0,
-    lifespan: 99999999, // 太乙超脫,集齊蠻荒異界四大地域王的太乙精魂於浮屠塔太乙殿突破而成
-  },
+  // 5.5 版:真仙、金仙、太乙各分前/中/後期。前期沿用原本的 id,舊程式與舊存檔不必改;
+  // 小境界突破靠丹藥(真仙丹 / 金仙丹 / 太乙丹):前→中 65%、中→後 40%(breakChance,命器加成照算);
+  // 後期再往上沿用原本的機緣:真仙後期服金魂丹晉金仙、金仙後期於太乙殿突破太乙。
+  ...XIAN_MAJORS.flatMap((M) =>
+    XIAN_MINORS.map(([label, hpMul, atkMul, chance], j) => ({
+      id: j === 0 ? M.id : `${M.id}_${j + 1}`,
+      name: `${M.name} ${label}`,
+      stage: M.stage,
+      expNeed: 9999999999, // 真仙以上修為只靠斬妖累積,不用於突破
+      hpMax: Math.floor(M.hp * hpMul),
+      mpMax: nextMp(j === 0),
+      atk: Math.floor(M.atk * atkMul),
+      breakChance: chance,
+      lifespan: 99999999, // 仙人無壽
+    })),
+  ),
 );

@@ -1,6 +1,6 @@
 // 伺服器權威遊戲引擎:所有獎勵運算在此執行,前端僅顯示
 import { COUNTERS, Element, Monster, ItemDef, Location, Recipe, Technique, formatDamage, formatHp, formatHpPair, formatStones } from "./types";
-import { REALMS } from "./data/realms";
+import { REALMS, REALM_BREAK_PILL, LEGACY_XIAN_REALM_IDS, LEGACY_XIAN_REALM_BASE, REALM_SCHEMA } from "./data/realms";
 import { SECTS } from "./data/sects";
 import { techById } from "./data/techniques";
 import { itemById, ITEMS, XUANTIAN_ARTIFACT_IDS, RETIRED_ITEMS, isXuantianArtifact } from "./data/items";
@@ -107,6 +107,7 @@ export interface CombatState {
   locationId: string;
   isLord?: boolean; // 地域王 / 仙帝 / 超級 BOSS 遭遇(額外標示)
   futuFloor?: number; // 浮屠塔:正在挑戰的層數(幻象太歲天尊)
+  futuImmune?: Element; // 5.5 版:浮屠塔本次進場免疫的五行傷害
   bossHpMax?: number; // 動態 BOSS 的氣血上限(浮屠塔用)
   bossAtk?: number; // 動態 BOSS 的攻擊(浮屠塔用)
   tianjieTrial?: boolean; // 渡劫→真仙:服下真仙丹後降臨的天劫神靈試煉,勝負直接決定本次突破機率翻倍/減半
@@ -173,6 +174,7 @@ export interface SaveData {
   name: string;
   sectId: string | null;
   realmIdx: number;
+  realmSchema?: number; // 5.5 版:境界序號版本(2 = 真仙/金仙/太乙拆前中後期之後);舊存檔由 normalizeSave 轉換
   exp: number;
   hp: number;
   mp: number;
@@ -667,7 +669,8 @@ export interface AtkTier {
 }
 const midHpOf = (stage: number) => {
   const xs = REALMS.filter((r) => r.stage === stage);
-  return xs[Math.min(1, xs.length - 1)].hpMax;
+  // 5.5 版仙界拆出中後期:仙域的參考氣血沿用原本單一境界(即前期),仙界妖獸傷害不必重新平衡
+  return xs[stage >= XIAN_STAGE ? 0 : Math.min(1, xs.length - 1)].hpMax;
 };
 export const ATK_TIERS: Record<string, AtkTier> = {
   "1": { refHp: midHpOf(1), refDef: 10, target: 0.05 }, // 練氣:新手期稍輕
@@ -795,6 +798,13 @@ export const DAOZU_IDS = new Set(["daozu_wangsheng", "daozu_guixu", "daozu_moluo
 export const DAOZU_CRIT_CHANCE = 0.2; // 所有道祖:兩成機率暴擊,傷害 ×1.5
 export const DAOZU_CRIT_MULT = 1.5;
 export const WANGSHENG_REVIVES = 2; // 輪迴道祖:死後復活兩次(氣血回滿、狀態清空)
+// 5.5 版:所有道祖——每回合 30% 機率自動淨化身上的負面狀態,且負面狀態有 50% 機率附加不上(含必定附加的符寶)
+export const DAOZU_PURIFY_CHANCE = 0.3;
+export const DAOZU_STATUS_RESIST = 0.5;
+// 5.5 版:浮屠塔幻象太歲天尊——第 50 層以上 40% 機率免疫負面狀態;每次進場隨機免疫一種五行的傷害
+export const FUTU_RESIST_FROM_FLOOR = 51;
+export const FUTU_STATUS_RESIST = 0.4;
+export const FUTU_IMMUNE_ELEMENTS: Element[] = ["金", "木", "水", "火", "土"];
 export const GUIXU_DMG_TAKEN = 0.5; // 死寂道祖:受到的傷害減半
 export const GUIXU_DEATH_BLAST = 500_000; // 死寂道祖:隕落時爆發 50 萬傷害,玩家因此倒下仍算戰敗
 export const MOLUO_SURGE_HIGH = 1.6; // 真魔道祖:每次出手各半機率攻擊 ×1.6 或 ×0.6
@@ -825,7 +835,16 @@ const DAOZU_TRAITS: Record<string, string[]> = {
 };
 export function monsterTraitsOf(monId: string): string[] {
   const out = [...(DAOZU_TRAITS[monId] ?? [])];
-  if (DAOZU_IDS.has(monId)) out.push(`道祖威壓:${Math.round(DAOZU_CRIT_CHANCE * 100)}% 機率暴擊,傷害 ×${DAOZU_CRIT_MULT}`);
+  if (DAOZU_IDS.has(monId)) {
+    out.push(`道祖威壓:${Math.round(DAOZU_CRIT_CHANCE * 100)}% 機率暴擊,傷害 ×${DAOZU_CRIT_MULT}`);
+    out.push(
+      `道心無垢:每回合 ${Math.round(DAOZU_PURIFY_CHANCE * 100)}% 機率淨化負面狀態,負面狀態 ${Math.round(DAOZU_STATUS_RESIST * 100)}% 機率附加不上`,
+    );
+  }
+  if (monId === "huanxiang_taisui") {
+    out.push("幻象無常:每次進場隨機免疫一種五行(金木水火土)的傷害");
+    out.push(`第 ${FUTU_RESIST_FROM_FLOOR - 1} 層以上:負面狀態 ${Math.round(FUTU_STATUS_RESIST * 100)}% 機率附加不上`);
+  }
   if (MONSTER_DODGE_CHANCE[monId]) out.push(`身法:${Math.round(MONSTER_DODGE_CHANCE[monId] * 100)}% 機率避過你的攻擊`);
   if (MONSTER_TRIPLE_ATK_CHANCE[monId]) out.push(`狂暴:${Math.round(MONSTER_TRIPLE_ATK_CHANCE[monId] * 100)}% 機率攻擊 ×3`);
   if (SPELL_SEALED_MONSTERS.has(monId)) out.push("封法:整場只能以法器攻擊");
@@ -886,6 +905,25 @@ export const SHAQI_ON_SHA_HIT = { normal: 30, elite: 60, lord: 150 };
 const SHAQI_ON_DEFEAT: Record<string, number> = { zm_mingling_gulong: 2500 };
 const dotBlocked = (monId: string, kind: StatusEffect["kind"]) =>
   DOT_IMMUNE_MONSTERS.has(monId) && (kind === "burn" || kind === "poison");
+
+// 對妖獸附加負面狀態的共用入口(5.5 版):魔鱗不侵 → 道祖抗性 → 浮屠塔高層抗性,皆通過才附加。
+// 回傳戰報補述(以「,」開頭);被擋下時也回傳說明。
+function inflictMonsterStatus(s: SaveData, mon: Monster, kind: StatusEffect["kind"], turns: number): string {
+  if (!s.combat) return "";
+  if (dotBlocked(mon.id, kind)) return `,${mon.name} 魔鱗不侵,${STATUS_LABEL[kind]}無效!`;
+  if (DAOZU_IDS.has(mon.id) && Math.random() < DAOZU_STATUS_RESIST) {
+    return `,${mon.name} 道心無垢,${STATUS_LABEL[kind]}未能侵體!`;
+  }
+  if ((s.combat.futuFloor ?? 0) >= FUTU_RESIST_FROM_FLOOR && Math.random() < FUTU_STATUS_RESIST) {
+    return `,${mon.name} 幻象流轉,${STATUS_LABEL[kind]}一觸即散!`;
+  }
+  s.combat.monsterStatus = applyStatus(s.combat.monsterStatus, kind, turns);
+  return `,${mon.name} 因此${STATUS_LABEL[kind]}!`;
+}
+const statusTurns = (kind: StatusEffect["kind"]) => (kind === "freeze" ? FREEZE_DURATION : STATUS_DURATION);
+// 浮屠塔本次進場免疫的五行:該屬性的傷害歸零(多屬性符寶只要有一個屬性不被免疫就照常)
+const futuImmuneMult = (s: SaveData, els: Element[]) =>
+  s.combat?.futuImmune && els.every((el) => el === s.combat!.futuImmune) ? 0 : 1;
 
 // ═══ 符寶袋(2.21 版仙法卡牌化 → 3.1 持有制手牌 → 3.4 版全面改為符寶袋抽棄牌,見
 // pvp-territory-design.md 第九節 9.3/9.4)═══
@@ -1150,6 +1188,7 @@ export function newSave(name: string, sectId: string): SaveData {
     name: name || "無名散修",
     sectId,
     realmIdx: 0,
+    realmSchema: REALM_SCHEMA,
     exp: 0,
     hp: 0,
     mp: 0,
@@ -1517,6 +1556,11 @@ function postPlayerTurn(s: SaveData): { loot?: Modal } {
   const mon = monsterById(s.combat.monsterId);
   const monMaxHp = s.combat.bossHpMax ?? monsterHpOf(mon);
 
+  // 5.5 版:道祖每回合有機率淨化自身負面狀態(在持續傷害結算之前)
+  if (DAOZU_IDS.has(mon.id) && (s.combat.monsterStatus ?? []).some((e) => e.turns > 0) && Math.random() < DAOZU_PURIFY_CHANCE) {
+    s.combat.monsterStatus = [];
+    log(s, `${mon.name} 道心一轉,周身清光流淌——負面狀態盡數淨化!`);
+  }
   // 先保留本回合的減攻倍率,讓最後一回合的中毒/虛弱在 DOT 扣減回合後仍影響本次反擊。
   const monAttackMult = atkMultFromStatus(s.combat.monsterStatus);
   const monTick = tickDot(s.combat.monsterStatus, monMaxHp);
@@ -1901,6 +1945,12 @@ function exploreSecretRealm(s: SaveData): ActionResult {
 // /api/save 讀檔時也會先跑一次——線上存檔可能來自更舊的版本(例如 2.x 沒有符寶袋/手牌/滕符陣),
 // 讀檔當下就補齊,前端第一次渲染看到的就是完整格式,不必等玩家做出第一個行動。
 export function normalizeSave(s: SaveData): void {
+  // 5.5 版:真仙/金仙/太乙拆前中後期,舊序號 25/26/27 → 新的真仙/金仙/太乙前期(只轉一次)
+  if ((s.realmSchema ?? 1) < REALM_SCHEMA) {
+    const legacyId = LEGACY_XIAN_REALM_IDS[s.realmIdx - LEGACY_XIAN_REALM_BASE];
+    if (legacyId) s.realmIdx = REALMS.findIndex((r) => r.id === legacyId);
+    s.realmSchema = REALM_SCHEMA;
+  }
   // 3.8 版:法器攻擊/法術攻擊改為與生俱來的基礎卡片,新角色由 newSave() 直接寫入 learned,
   // 舊存檔沒有這兩項,补上以免完全沒有基礎攻擊手段可用(原本恆常可用的法器攻擊已移除)
   if (!s.learned.includes("artifact_attack")) s.learned = ["artifact_attack", ...s.learned];
@@ -2311,9 +2361,53 @@ function applyActionInner(
       if (s.combat) return { save: s, error: "激戰之中,無法突破。" };
       if (s.location?.visit) return { save: s, error: "身處下界,受界面之力壓制,無法突破。" };
       const realm = REALMS[s.realmIdx];
-      // 金仙/太乙皆非修為突破可及(金仙→太乙須集滿太乙精魂於太乙殿突破),一併攔下
-      if (s.realmIdx >= REALMS.length - 1 || realm.id === "jinxian_realm") {
-        log(s, "你已位列仙班,此境非修為突破可及,另有機緣方能更進一步。");
+      // 5.5 版:仙界小境界(前→中、中→後)靠丹藥突破,不看修為
+      const pill = REALM_BREAK_PILL[realm.id];
+      if (pill) {
+        const pillName = itemById(pill).name;
+        if ((s.inventory[pill] ?? 0) < 1) {
+          log(s, `仙軀再進一步,須以【${pillName}】為引——你尚未持有。`);
+          return { save: s };
+        }
+        const chance = breakChanceOf(s);
+        s.energy -= energyCost;
+        take(s, pill);
+        if (s.equippedMing && itemById(s.equippedMing)?.consumable) {
+          take(s, s.equippedMing);
+          s.equippedMing = null;
+        }
+        if (Math.random() < chance) {
+          const next = REALMS[s.realmIdx + 1];
+          s.realmIdx += 1;
+          const { hpMax, mpMax } = statsOf(s);
+          s.hp = hpMax;
+          s.mp = mpMax;
+          const breakResult: Modal = {
+            success: true,
+            title: "突 破 成 功",
+            lines: [`【${pillName}】藥力化開,仙軀再鑄——你突破至【${next.name}】!氣血法力盡復。`],
+          };
+          log(s, ...breakResult.lines);
+          return { save: s, breakResult };
+        }
+        const breakResult: Modal = {
+          success: false,
+          title: "突 破 失 敗",
+          lines: [`【${pillName}】藥力散盡,仙軀未能再進一步(成功率 ${Math.round(chance * 100)}%)。`],
+        };
+        log(s, ...breakResult.lines);
+        return { save: s, breakResult };
+      }
+      // 仙界各大境界的後期另有機緣:真仙後期服金魂丹、金仙後期於太乙殿突破;太乙後期已是頂點
+      if (realm.stage >= XIAN_STAGE) {
+        log(
+          s,
+          realm.id === "feisheng_3"
+            ? "真仙之路已至盡頭,須服下【金魂丹】方能蛻變金仙。"
+            : realm.id === "jinxian_realm_3"
+              ? "金仙之路已至盡頭,須登浮屠塔第 20 層、集滿四枚太乙精魂,於太乙殿突破太乙。"
+              : "你已臻太乙後期,此境已非修為突破可及。",
+        );
         return { save: s };
       }
       if (s.exp < realm.expNeed) {
@@ -2663,6 +2757,8 @@ function applyActionInner(
         p *= mult;
         // 天地靈氣(5.4 版):五行天氣同屬性 +20%、被克 −20%;雷/煞天氣非相關仙法 −30%
         p *= playerWeatherMult(weatherFor(s.weatherPick, Date.now()).kind, t, elemsOf(t));
+        // 浮屠塔(5.5 版):本次進場免疫的五行傷害歸零
+        p *= futuImmuneMult(s, elemsOf(t));
         // 蓄力連攜(3.14 版新增):上一回合若蓄力過,這整回合的傷害額外提升 activeChargeBuffPct
         if (s.combat.activeChargeBuffPct) p *= 1 + s.combat.activeChargeBuffPct;
         // 煞屬性符寶(3.19 版新增):不受煞氣傷害懲罰,反而依煞氣額外提升傷害;其餘符寶正常吃懲罰
@@ -2732,27 +2828,14 @@ function applyActionInner(
         let statusNote = taken.note;
         for (const t of techs) {
           // forceStatus(3.13 版新增):必定命中,不受一般命中機率限制,優先於機率判定
-          if (t.forceStatus && dotBlocked(mon.id, t.forceStatus)) {
-            statusNote += `,${mon.name} 魔鱗不侵,${STATUS_LABEL[t.forceStatus]}無效!`;
-            continue;
-          }
+          // (5.5 版:仍會被魔鱗不侵、道祖、浮屠塔高層的抗性擋下,見 inflictMonsterStatus)
           if (t.forceStatus) {
-            s.combat.monsterStatus = applyStatus(
-              s.combat.monsterStatus,
-              t.forceStatus,
-              t.forceStatus === "freeze" ? FREEZE_DURATION : STATUS_DURATION,
-            );
-            statusNote += `,${mon.name} 因此${STATUS_LABEL[t.forceStatus]}!`;
+            statusNote += inflictMonsterStatus(s, mon, t.forceStatus, statusTurns(t.forceStatus));
             continue;
           }
           const statusKind = STATUS_BY_ELEMENT[effEl(t)];
           if (statusKind && !dotBlocked(mon.id, statusKind) && Math.random() < STATUS_PROC_CHANCE) {
-            s.combat.monsterStatus = applyStatus(
-              s.combat.monsterStatus,
-              statusKind,
-              statusKind === "freeze" ? FREEZE_DURATION : STATUS_DURATION,
-            );
-            statusNote += `,${mon.name} 因此${STATUS_LABEL[statusKind]}!`;
+            statusNote += inflictMonsterStatus(s, mon, statusKind, statusTurns(statusKind));
           }
         }
         // 多段傷害(3.14 版新增):總傷害不變,單獨出牌且掛 hits 時拆成多段個別數字連續命中,
@@ -2869,6 +2952,7 @@ function applyActionInner(
             Math.floor(
               atk * tech.power * lvlMult * mult * sectMult * weaken * shaqiMult *
                 playerWeatherMult(weatherFor(s.weatherPick, Date.now()).kind, tech, [tech.element]) *
+                futuImmuneMult(s, [tech.element]) *
                 (0.9 + Math.random() * 0.2),
             ),
           ),
@@ -2877,12 +2961,7 @@ function applyActionInner(
         let statusNote = taken.note;
         const statusKind = STATUS_BY_ELEMENT[tech.element];
         if (statusKind && !dotBlocked(mon.id, statusKind) && Math.random() < STATUS_PROC_CHANCE) {
-          s.combat.monsterStatus = applyStatus(
-            s.combat.monsterStatus,
-            statusKind,
-            statusKind === "freeze" ? FREEZE_DURATION : STATUS_DURATION,
-          );
-          statusNote = `,${mon.name} 因此${STATUS_LABEL[statusKind]}!`;
+          statusNote = inflictMonsterStatus(s, mon, statusKind, statusTurns(statusKind));
         }
         log(
           s,
@@ -2958,15 +3037,12 @@ function applyActionInner(
         lines.push(had ? "自身負面狀態盡數清除!" : "你身上並無負面狀態,此符暫無用武之地。");
       }
       if (item.enemyWeaken) {
-        s.combat.monsterStatus = applyStatus(s.combat.monsterStatus, "weaken", WEAKEN_DURATION);
-        lines.push(`${mon.name} 氣機紊亂,陷入虛弱!`);
+        const note = inflictMonsterStatus(s, mon, "weaken", WEAKEN_DURATION);
+        lines.push(note.includes("因此") ? `${mon.name} 氣機紊亂,陷入虛弱!` : note.slice(1));
       }
-      if (item.forceStatus && dotBlocked(mon.id, item.forceStatus)) {
-        lines.push(`${mon.name} 魔鱗不侵,${STATUS_LABEL[item.forceStatus]}無效!`);
-      } else if (item.forceStatus) {
-        const dur = item.forceStatus === "freeze" ? FREEZE_DURATION : STATUS_DURATION;
-        s.combat.monsterStatus = applyStatus(s.combat.monsterStatus, item.forceStatus, dur);
-        lines.push(`${mon.name} 中招,必定${STATUS_LABEL[item.forceStatus]}!`);
+      if (item.forceStatus) {
+        const note = inflictMonsterStatus(s, mon, item.forceStatus, statusTurns(item.forceStatus));
+        lines.push(note.includes("因此") ? `${mon.name} 中招,必定${STATUS_LABEL[item.forceStatus]}!` : note.slice(1));
       }
       log(s, ...lines);
       // 3.3 版:打出戰術卡不再自動結束回合,同一回合內仍可接著出牌(見 case "endTurn")
@@ -3005,12 +3081,15 @@ function applyActionInner(
       // 5.0 版:第 1 層以金源仙域一般妖獸的基準攻擊起算,之後每層 ×1.2(以地域王攻擊起算時只能爬 7~10 層,
       // 太乙境需要登上第 20 層,門檻過高)
       const bossAtk = Math.floor(tierBaseAtkOf("x-jinyuan") * atkMult);
+      // 5.5 版:每次進場隨機免疫一種五行的傷害
+      const futuImmune = FUTU_IMMUNE_ELEMENTS[rand(0, FUTU_IMMUNE_ELEMENTS.length - 1)];
       s.combat = {
         monsterId: base.id,
         monsterHp: bossHp,
         locationId: "__futu__",
         isLord: true,
         futuFloor: floor,
+        futuImmune,
         bossHpMax: bossHp,
         bossAtk,
         ...startingCombatHand(s),
@@ -3021,7 +3100,9 @@ function applyActionInner(
       if (!s.lordsSeen.includes(base.id)) s.lordsSeen.push(base.id);
       log(
         s,
-        `你踏上浮屠塔第 ${floor} 層——幻象太歲天尊自虛空凝形!(氣血 ${formatHp(bossHp)}、攻擊 ${bossAtk})`,
+        `你踏上浮屠塔第 ${floor} 層——幻象太歲天尊自虛空凝形!(氣血 ${formatHp(bossHp)}、攻擊 ${bossAtk})` +
+          `此番幻象化作${futuImmune}行之體,${futuImmune}屬性傷害對其無效。` +
+          (floor >= FUTU_RESIST_FROM_FLOOR ? "幻象流轉不定,負面狀態難以加身。" : ""),
       );
       return { save: s };
     }
@@ -3059,8 +3140,8 @@ function applyActionInner(
         log(s, "你已臻太乙之境,太乙殿於你已無用處。");
         return { save: s };
       }
-      if (REALMS[s.realmIdx].id !== "jinxian_realm") {
-        log(s, "太乙殿只渡金仙——唯有先臻金仙之境,方能於此突破太乙。");
+      if (REALMS[s.realmIdx].id !== "jinxian_realm_3") {
+        log(s, "太乙殿只渡金仙後期——須先以【金仙丹】修至金仙後期,方能於此突破太乙。");
         return { save: s };
       }
       if (s.futuFloor < 20) {
@@ -3184,6 +3265,11 @@ function applyActionInner(
         }
         if (s.realmIdx >= jinxianIdx) {
           log(s, "你已臻金仙之境,金魂丹於你已無用處。");
+          return { save: s };
+        }
+        // 5.5 版:真仙拆前中後期,須先以真仙丹修至真仙後期,方能服金魂丹蛻變
+        if (REALMS[s.realmIdx].id !== "feisheng_3") {
+          log(s, "仙軀尚未圓滿——須先以【真仙丹】修至真仙後期,方能承受【金魂丹】之力。");
           return { save: s };
         }
         take(s, itemId);

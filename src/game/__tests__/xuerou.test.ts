@@ -27,7 +27,13 @@ function xian(stage = 10): SaveData {
 const killLord = (s: SaveData, lordId: string) => {
   // 法器攻擊:黑眼貔貅會封印法術攻擊
   s.combat = { monsterId: lordId, monsterHp: 1, locationId: "manhuang_tianhu", isLord: true, hand: ["artifact_attack"], deck: [], discard: [], monsterStatus: [], playerStatus: [] };
-  return applyAction(s, "castBatch", { techIds: ["artifact_attack"] });
+  // 固定隨機數:部分地域王有閃避特技,隨機閃掉就不算擊殺
+  const undo = mockRandom(Array(40).fill(0.99));
+  try {
+    return applyAction(s, "castBatch", { techIds: ["artifact_attack"] });
+  } finally {
+    undo();
+  }
 };
 
 describe("血肉聖殿", () => {

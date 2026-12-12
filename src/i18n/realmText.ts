@@ -15,10 +15,17 @@ const MINOR_EN = ["Early", "Middle", "Late"];
 
 export const REALM_NAME_EN: Record<string, string> = {
   dujie: "Tribulation Crossing",
-  feisheng: "True Immortal (Ascended)",
-  jinxian_realm: "Golden Immortal Realm",
-  taiyi_realm: "Taiyi Realm",
 };
+// 5.5 版:真仙/金仙/太乙各分前中後期(前期沿用原 id)
+for (const [id, name] of [
+  ["feisheng", "True Immortal"],
+  ["jinxian_realm", "Golden Immortal"],
+  ["taiyi_realm", "Taiyi"],
+]) {
+  REALM_NAME_EN[id] = `Early ${name}`;
+  REALM_NAME_EN[`${id}_2`] = `Middle ${name}`;
+  REALM_NAME_EN[`${id}_3`] = `Late ${name}`;
+}
 for (let i = 0; i < MAJOR_EN.length; i++) {
   for (let j = 0; j < MINOR_EN.length; j++) {
     REALM_NAME_EN[`r${i}_${j}`] = `${MINOR_EN[j]} ${MAJOR_EN[i]}`;

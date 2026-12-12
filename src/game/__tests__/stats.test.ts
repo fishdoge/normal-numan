@@ -53,9 +53,9 @@ describe("breakChanceOf", () => {
     expect(breakChanceOf(s)).toBe(REALMS[0].breakChance);
   });
 
-  it("境界基礎突破率為 0(如已飛昇真仙)時,一律鎖死為 0,命器加成不生效", () => {
+  it("境界基礎突破率為 0(如真仙後期,須另以金魂丹蛻變)時,一律鎖死為 0,命器加成不生效", () => {
     const s = newSave("t", "julian");
-    const feishengIdx = REALMS.findIndex((r) => r.id === "feisheng");
+    const feishengIdx = REALMS.findIndex((r) => r.id === "feisheng_3");
     expect(feishengIdx).toBeGreaterThan(0);
     s.realmIdx = feishengIdx;
     expect(REALMS[feishengIdx].breakChance).toBe(0);

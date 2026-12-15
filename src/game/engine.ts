@@ -108,6 +108,7 @@ export interface CombatState {
   isLord?: boolean; // 地域王 / 仙帝 / 超級 BOSS 遭遇(額外標示)
   futuFloor?: number; // 浮屠塔:正在挑戰的層數(幻象太歲天尊)
   futuImmune?: Element; // 5.5 版:浮屠塔本次進場免疫的五行傷害
+  monsterTurns?: number; // 5.5 版:妖獸已出手的回合數(太歲天尊每兩回合淨化)
   bossHpMax?: number; // 動態 BOSS 的氣血上限(浮屠塔用)
   bossAtk?: number; // 動態 BOSS 的攻擊(浮屠塔用)
   tianjieTrial?: boolean; // 渡劫→真仙:服下真仙丹後降臨的天劫神靈試煉,勝負直接決定本次突破機率翻倍/減半
@@ -805,6 +806,11 @@ export const DAOZU_STATUS_RESIST = 0.5;
 export const FUTU_RESIST_FROM_FLOOR = 51;
 export const FUTU_STATUS_RESIST = 0.4;
 export const FUTU_IMMUNE_ELEMENTS: Element[] = ["金", "木", "水", "火", "土"];
+// 5.5 版:BOSS(地域王、道祖、浮屠塔、天劫、秘境 BOSS)40% 機率無視符寶的「縹緲」迴避,照常出手
+export const BOSS_PIERCE_EVADE_CHANCE = 0.4;
+// 5.5 版:太歲天尊每兩回合 50% 機率清除自身負面狀態
+export const FUTU_PURIFY_EVERY = 2;
+export const FUTU_PURIFY_CHANCE = 0.5;
 export const GUIXU_DMG_TAKEN = 0.5; // 死寂道祖:受到的傷害減半
 export const GUIXU_DEATH_BLAST = 500_000; // 死寂道祖:隕落時爆發 50 萬傷害,玩家因此倒下仍算戰敗
 export const MOLUO_SURGE_HIGH = 1.6; // 真魔道祖:每次出手各半機率攻擊 ×1.6 或 ×0.6
@@ -835,6 +841,8 @@ const DAOZU_TRAITS: Record<string, string[]> = {
 };
 export function monsterTraitsOf(monId: string): string[] {
   const out = [...(DAOZU_TRAITS[monId] ?? [])];
+  const monDef = MONSTERS.find((m) => m.id === monId);
+  if (monDef?.isLord) out.push(`看破身法:${Math.round(BOSS_PIERCE_EVADE_CHANCE * 100)}% 機率無視你的縹緲迴避`);
   if (DAOZU_IDS.has(monId)) {
     out.push(`道祖威壓:${Math.round(DAOZU_CRIT_CHANCE * 100)}% 機率暴擊,傷害 ×${DAOZU_CRIT_MULT}`);
     out.push(
@@ -844,6 +852,7 @@ export function monsterTraitsOf(monId: string): string[] {
   if (monId === "huanxiang_taisui") {
     out.push("幻象無常:每次進場隨機免疫一種五行(金木水火土)的傷害");
     out.push(`第 ${FUTU_RESIST_FROM_FLOOR - 1} 層以上:負面狀態 ${Math.round(FUTU_STATUS_RESIST * 100)}% 機率附加不上`);
+    out.push(`幻象重凝:每 ${FUTU_PURIFY_EVERY} 回合 ${Math.round(FUTU_PURIFY_CHANCE * 100)}% 機率清除自身負面狀態`);
   }
   if (MONSTER_DODGE_CHANCE[monId]) out.push(`身法:${Math.round(MONSTER_DODGE_CHANCE[monId] * 100)}% 機率避過你的攻擊`);
   if (MONSTER_TRIPLE_ATK_CHANCE[monId]) out.push(`狂暴:${Math.round(MONSTER_TRIPLE_ATK_CHANCE[monId] * 100)}% 機率攻擊 ×3`);
@@ -1483,9 +1492,14 @@ function monsterTurn(s: SaveData, attackMult: number, counter = false): { lines:
   // 優先於下方以速度計算的一般機率式閃避判定。
   if (hasStatus(s.combat.playerStatus, "evade")) {
     s.combat.playerStatus = decrementStatus(s.combat.playerStatus, "evade");
-    const line = `${mon.name} 撲擊而來,你身法縹緲如影,穩穩避開了這一擊!`;
-    log(s, line);
-    return { lines: [line] };
+    // 5.5 版:BOSS 有機率看穿縹緲身法,迴避落空、照常出手(縹緲仍會用掉)
+    if ((mon.isLord || s.combat.isLord) && Math.random() < BOSS_PIERCE_EVADE_CHANCE) {
+      lines.push(`${mon.name} 一眼看穿你縹緲的身法,迴避落空!`);
+    } else {
+      const line = `${mon.name} 撲擊而來,你身法縹緲如影,穩穩避開了這一擊!`;
+      log(s, line);
+      return { lines: [line] };
+    }
   }
   const monAtkBase = s.combat.bossAtk ?? monsterAtkOf(mon);
   // 真魔道祖:魔性無常,各半機率攻擊 ×1.6 / ×0.6
@@ -1556,6 +1570,17 @@ function postPlayerTurn(s: SaveData): { loot?: Modal } {
   const mon = monsterById(s.combat.monsterId);
   const monMaxHp = s.combat.bossHpMax ?? monsterHpOf(mon);
 
+  // 5.5 版:太歲天尊每兩回合有機率清除自身負面狀態(在持續傷害結算之前)
+  s.combat.monsterTurns = (s.combat.monsterTurns ?? 0) + 1;
+  if (
+    mon.id === "huanxiang_taisui" &&
+    s.combat.monsterTurns % FUTU_PURIFY_EVERY === 0 &&
+    (s.combat.monsterStatus ?? []).some((e) => e.turns > 0) &&
+    Math.random() < FUTU_PURIFY_CHANCE
+  ) {
+    s.combat.monsterStatus = [];
+    log(s, `${mon.name} 幻象散而復聚——負面狀態盡數清除!`);
+  }
   // 5.5 版:道祖每回合有機率淨化自身負面狀態(在持續傷害結算之前)
   if (DAOZU_IDS.has(mon.id) && (s.combat.monsterStatus ?? []).some((e) => e.turns > 0) && Math.random() < DAOZU_PURIFY_CHANCE) {
     s.combat.monsterStatus = [];

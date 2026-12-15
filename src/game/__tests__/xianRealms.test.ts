@@ -134,3 +134,48 @@ describe("道祖與浮屠塔", () => {
     expect(["金", "木", "水", "火", "土"]).toContain(r.combat?.futuImmune);
   });
 });
+
+describe("BOSS 看破縹緲、太歲天尊幻象重凝", () => {
+  const withEvade = (monsterId: string, isLord: boolean) => {
+    const s = at("taiyi_realm");
+    s.hp = 1e9;
+    s.combat = {
+      monsterId,
+      monsterHp: 1e12,
+      locationId: "t",
+      isLord,
+      hand: [],
+      deck: [],
+      discard: [],
+      monsterStatus: [],
+      playerStatus: [{ kind: "evade", turns: 1 }],
+    };
+    return s;
+  };
+  it("BOSS 40% 機率無視縹緲:擲出 0.39 看穿並照常出手;0.41 仍被避開", () => {
+    restore = mockRandom([0.39, 0.99, 0.5, 0.99, 0.99, 0.99]);
+    const hit = applyAction(withEvade("daozu_panyue", true), "endTurn").save;
+    expect(hit.log.some((l) => l.includes("看穿你縹緲的身法"))).toBe(true);
+    expect(hit.hp).toBeLessThan(1e9);
+    restore();
+    restore = mockRandom([0.41, 0.99, 0.99, 0.99]);
+    const miss = applyAction(withEvade("daozu_panyue", true), "endTurn").save;
+    expect(miss.log.some((l) => l.includes("穩穩避開"))).toBe(true);
+  });
+  it("一般妖獸不會看穿縹緲", () => {
+    restore = mockRandom([0, 0, 0, 0, 0, 0]);
+    const s = applyAction(withEvade("bh_hanjiao", false), "endTurn").save;
+    expect(s.log.some((l) => l.includes("穩穩避開"))).toBe(true);
+  });
+  it("太歲天尊每兩回合 50% 機率清除負面狀態;單數回合不會", () => {
+    const s = at("feisheng");
+    s.hp = 1e9;
+    s.combat = { monsterId: "huanxiang_taisui", monsterHp: 1e12, locationId: "__futu__", isLord: true, futuFloor: 1, bossHpMax: 1e12, bossAtk: 1, hand: [], deck: [], discard: [], monsterStatus: [{ kind: "burn", turns: 9 }], playerStatus: [] };
+    restore = mockRandom(Array(20).fill(0.1));
+    const t1 = applyAction(s, "endTurn").save;
+    expect(t1.combat?.monsterStatus?.some((e) => e.kind === "burn")).toBe(true);
+    const t2 = applyAction(t1, "endTurn").save;
+    expect(t2.log.some((l) => l.includes("幻象散而復聚"))).toBe(true);
+    expect(t2.combat?.monsterStatus?.some((e) => e.kind === "burn")).toBe(false);
+  });
+});

@@ -694,8 +694,8 @@ export const ATK_TIERS: Record<string, AtkTier> = {
   "x-chashui": { refHp: midHpOf(10), refDef: 20100, target: 0.03 }, // 5.4 版:茶水仙域,輕鬆的補給地
 };
 const XIAN_TIER_ORDER: Record<string, number> = { chashui: 0, beihan: 1, jinyuan: 2, manhuang: 3, zhenmo: 3, lunhui: 3, huixian: 4, jiling: 4.5, zhongtu: 5 };
-const tierRank = (key: string) => (key.startsWith("x-") ? 100 + (XIAN_TIER_ORDER[key.slice(2)] ?? 9) : Number(key));
-const tierOfLocation = (l: { reqStage: number; region: string }) =>
+export const tierRank = (key: string) => (key.startsWith("x-") ? 100 + (XIAN_TIER_ORDER[key.slice(2)] ?? 9) : Number(key));
+export const tierOfLocation = (l: { reqStage: number; region: string }) =>
   l.reqStage < XIAN_STAGE ? String(l.reqStage) : `x-${l.region}`;
 // 每隻妖獸歸屬的階層:出沒的秘境中最低的那一階;地域王依所屬秘境/區域;菁英依現身秘境;
 // 不在任何秘境的特殊妖獸另外指定(天劫試煉、雲遊大 BOSS、浮屠塔、一次性秘境)

@@ -820,3 +820,105 @@
     transition: none;
   }
 }
+
+/* ─── 裝備總表(/admin/gear) ─── */
+.admin-gear {
+  border: 1px solid var(--admin-line);
+}
+.admin-gear-table :is(th, td),
+.admin-gear-table :is(th, td):nth-child(-n + 2) {
+  text-align: left;
+  vertical-align: top;
+}
+.admin-gear-table th.admin-numeric,
+.admin-gear-table td.admin-numeric {
+  text-align: right;
+}
+.admin-gear-table td:first-child {
+  padding: 12px 15px;
+  min-width: 190px;
+}
+.admin-gear-sort {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: nowrap;
+}
+.admin-gear-name {
+  display: block;
+  text-align: left;
+}
+.admin-gear-name strong {
+  display: block;
+  color: var(--text);
+  font-family: "Noto Serif TC", serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+.admin-gear-name span {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.admin-gear-note {
+  color: #fbbf24 !important;
+  white-space: normal;
+}
+.admin-gear-high {
+  color: #f87171;
+  font-weight: 700;
+}
+.admin-gear-low {
+  color: #60a5fa;
+  font-weight: 700;
+}
+.admin-gear-table tr.admin-gear-row-high {
+  box-shadow: inset 3px 0 #f87171;
+}
+.admin-gear-table tr.admin-gear-row-low {
+  box-shadow: inset 3px 0 #60a5fa;
+}
+.admin-gear-extra {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.admin-gear-sources {
+  min-width: 260px;
+  white-space: normal;
+}
+.admin-gear-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  text-align: left;
+}
+.admin-gear-sources ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-gear-sources li {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.admin-gear-sources li small {
+  display: block;
+  margin: 2px 0 0;
+}
+.admin-gear-src {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--admin-line);
+  border-radius: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.admin-gear-src-drop { color: #fca5a5; border-color: rgba(252, 165, 165, 0.4); }
+.admin-gear-src-craft { color: #fcd34d; border-color: rgba(252, 211, 77, 0.4); }
+.admin-gear-src-shop { color: #86efac; border-color: rgba(134, 239, 172, 0.4); }
+.admin-gear-src-mission { color: #93c5fd; border-color: rgba(147, 197, 253, 0.4); }
+.admin-gear-src-faction { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.4); }
+.admin-gear-src-secret { color: #a5b4fc; border-color: rgba(165, 180, 252, 0.4); }
+.admin-gear-src-xuantian { color: #f0abfc; border-color: rgba(240, 171, 252, 0.4); }

@@ -427,6 +427,9 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             {adminName}
             <span>管理員</span>
           </span>
+          <Link href="/admin/gear" className="admin-button">
+            裝備總表
+          </Link>
           <Link href="/" className="admin-button">
             ← 回到遊戲
           </Link>

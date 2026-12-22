@@ -468,32 +468,6 @@ export default function SectPage() {
                         </button>
                       )}
                     </div>
-                    {/* 升級:與是否停泊無關,任何同門皆可出資,故獨立一區並清楚註明,避免看起來像是「進駐者」專屬操作 */}
-                    {d.nextLevel ? (
-                      <div className="mt-2 pt-2 border-t border-faded/15 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs text-faded/80">{t("dwellingUpgradeFundNote")}</span>
-                        <button
-                          className="chip hover:text-azure border-azure/40 text-azure py-1.5 px-2.5"
-                          disabled={busy}
-                          onClick={() => post({ action: "upgradeDwelling", slotIdx: d.slotIdx })}
-                          title={d.nextLevel.materials
-                            .map((m) => {
-                              const it = itemById(m.id);
-                              return `${it ? itemDisplayName(it, lang) : m.id} ${items[m.id] ?? 0}/${m.n}`;
-                            })
-                            .join("、")}
-                        >
-                          {t("btnUpgradeDwelling")
-                            .replace("{lv}", String(d.nextLevel.level))
-                            .replace("{exp}", String(d.nextLevel.expPerHour))
-                            .replace("{energy}", String(dwellingEnergyPerHour))}
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="mt-2 pt-2 border-t border-faded/15 text-sm text-faded">
-                        {t("dwellingMaxed").replace("{n}", String(DWELLING_MAX_LEVEL))}
-                      </p>
-                    )}
                   </div>
                 );
               })}
@@ -501,7 +475,48 @@ export default function SectPage() {
           </div>
         )}
 
-        {!loading && view === "upgrade" && <div className="space-y-3">{contributeSection}</div>}
+        {!loading && view === "upgrade" && (
+          <div className="space-y-3">
+            {contributeSection}
+            {/* 5.6 版:仙境位置升級從每張停泊卡片移到這裡集中顯示;任何同門皆可出資,與是否停泊無關 */}
+            <div className="border border-azure/30 bg-azure/5 rounded-sm p-3">
+              <span className="font-bold text-azure">{t("dwellingUpgradeTitle")}</span>
+              <p className="text-sm text-faded mt-1">{t("dwellingUpgradeFundNote")}</p>
+              <ul className="mt-2 divide-y divide-faded/15">
+                {dwellings.map((d) => (
+                  <li key={d.slotIdx} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm">
+                      {t("dwellingSlotLabel").replace("{n}", String(d.slotIdx + 1))}
+                      <span className="chip ml-2 text-gold border-gold/40">Lv.{d.level}</span>
+                    </span>
+                    {d.nextLevel ? (
+                      <button
+                        className="chip hover:text-azure border-azure/40 text-azure py-1.5 px-2.5"
+                        disabled={busy}
+                        onClick={() => post({ action: "upgradeDwelling", slotIdx: d.slotIdx })}
+                        title={d.nextLevel.materials
+                          .map((m) => {
+                            const it = itemById(m.id);
+                            return `${it ? itemDisplayName(it, lang) : m.id} ${items[m.id] ?? 0}/${m.n}`;
+                          })
+                          .join("、")}
+                      >
+                        {t("btnUpgradeDwelling")
+                          .replace("{lv}", String(d.nextLevel.level))
+                          .replace("{exp}", String(d.nextLevel.expPerHour))
+                          .replace("{energy}", String(dwellingEnergyPerHour))}
+                      </button>
+                    ) : (
+                      <span className="text-sm text-faded">
+                        {t("dwellingMaxed").replace("{n}", String(DWELLING_MAX_LEVEL))}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
 
         {!loading && view === "mission" && (
           <div className="space-y-3">

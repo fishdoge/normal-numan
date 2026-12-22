@@ -199,6 +199,37 @@ function DeathScreen() {
 function ResultModal({ modal, onClose }: { modal: Modal; onClose: () => void }) {
   const t = useT();
   const ok = modal.success !== false;
+  // 5.6 版彩蛋:合歡宗女魔頭——幽綠對話框,點背景不會關,一定要按「知道了」
+  if (modal.variant === "hehuan") {
+    return (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020a06]/90 backdrop-blur-sm">
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="hehuan-title"
+          className="max-w-md w-full mx-4 text-center animate-floatUp rounded-sm border border-emerald-400/50 bg-gradient-to-b from-[#06231a] via-[#04150f] to-[#020a06] px-4 py-2 shadow-[0_0_40px_rgba(52,211,153,0.25),inset_0_0_30px_rgba(16,185,129,0.12)]"
+        >
+          <h2
+            id="hehuan-title"
+            className="text-2xl sm:text-3xl font-black tracking-[0.3em] my-4 text-emerald-300 [text-shadow:0_0_12px_rgba(52,211,153,0.6)]"
+          >
+            {modal.title}
+          </h2>
+          <div className="space-y-2 text-emerald-100/85 leading-relaxed mb-6 text-left px-2">
+            {modal.lines.map((l, i) => (
+              <p key={i}>{renderLootLine(l)}</p>
+            ))}
+          </div>
+          <button
+            className="mb-3 px-8 py-2 rounded-sm border border-emerald-400/60 bg-emerald-500/10 text-emerald-200 tracking-[0.3em] hover:bg-emerald-500/20 transition-colors"
+            onClick={onClose}
+          >
+            {t("btnHehuanAck")}
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/80 backdrop-blur-sm"

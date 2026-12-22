@@ -86,6 +86,14 @@ export function ensureSchema() {
         message TEXT NOT NULL,
         created_at TIMESTAMPTZ DEFAULT now()
       )`;
+      // 5.6 版祈願冊:花 20 仙元石留下一則願望(50 字內),混沌道祖(開發者)於後台檢視,可能幫忙實現
+      await sql`CREATE TABLE IF NOT EXISTS wishes (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        wish TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT now()
+      )`;
       // 向仙班祈禱 · 六道輪迴盤(付費復活):終身僅可使用一次,用過即永久失效,不因轉世重修而重置
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS revival_used BOOLEAN NOT NULL DEFAULT false`;
       // 每次點擊「向仙班祈禱」建立一筆待付款請求,token = Stripe Checkout Session id,貫穿付款流程與 webhook 回呼,

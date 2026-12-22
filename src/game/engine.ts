@@ -271,6 +271,8 @@ export interface Modal {
   success?: boolean;
   // 4.1 版新增:擊殺妖獸的結構化戰利品,供前端播放掉落動畫(lines 仍是給玩家讀的完整文字)
   rewards?: { exp?: number; stones?: number; items?: string[]; tengfu?: string[] };
+  // 5.6 版:特殊彈窗外觀。"hehuan" = 雲遊巧遇合歡宗女魔頭(幽綠對話框,只能按「知道了」關閉)
+  variant?: "hehuan";
 }
 
 // 戰鬥浮動傷害數字(3.5 版新增):每次 applyAction 呼叫過程中(含巢狀呼叫,如 postPlayerTurn 觸發
@@ -368,6 +370,24 @@ export const ENERGY_COST: Record<string, number> = {
   craftXuantian: 10,
 };
 export const MAX_ENERGY_POTION_STACKS = 5;
+
+// 雲遊四海的永久加成(固定比例:以「境界基礎值」的 3% 累加,非指數成長)。
+// 5.6 版:時運不濟時以同樣的幅度扣回一項,故兩邊共用同一張表。
+type WanderBoonKey = "boonHp" | "boonAtk" | "boonDef" | "boonSpeed";
+export const WANDER_BOONS: {
+  key: WanderBoonKey;
+  label: string;
+  gainText: string;
+  gain: (realm: (typeof REALMS)[number]) => number;
+}[] = [
+  { key: "boonHp", label: "氣血上限", gainText: "於仙山秘境洗髓伐毛,", gain: (r) => Math.max(5, Math.floor(r.hpMax * 0.03)) },
+  { key: "boonAtk", label: "攻擊", gainText: "得一位隱世前輩指點武道,", gain: (r) => Math.max(2, Math.floor(r.atk * 0.03)) },
+  { key: "boonDef", label: "防禦", gainText: "於古戰場悟得護體真意,", gain: (r) => Math.max(2, Math.floor(r.atk * 0.03)) },
+  { key: "boonSpeed", label: "速度", gainText: "踏遍名山大川,身法漸臻化境,", gain: (r) => Math.max(2, Math.floor(r.stage * 3)) },
+];
+// 5.6 版雲遊特殊事件機率:合歡宗女魔頭吸光精力 0.05%(萬分之五)、時運不濟失去一點加成 0.8%
+export const WANDER_HEHUAN_CHANCE = 0.0005;
+export const WANDER_BAD_LUCK_CHANCE = 0.008;
 // 黑市果實:玄天法果(法力上限 +10%,終身 1 顆)、天命果(氣血上限 +10%,最多 2 顆)
 export const FAGUO_MP_PCT = 0.1;
 export const MAX_XUANTIAN_FAGUO = 1;
@@ -401,6 +421,15 @@ export const dwellingEnergyBonusOf = (tier: number) =>
 export function applyEnergyRegen(s: SaveData, points: number) {
   if (points <= 0) return;
   s.energy = Math.min(energyMaxOf(s), (s.energy ?? 0) + points);
+}
+
+// 5.6 版:停泊宗門仙境的人精力回滿即自動離開,把位置讓給同門,避免精力已滿還佔著位置。
+export const isEnergyFull = (s: SaveData) => (s.energy ?? 0) >= energyMaxOf(s);
+// 只改存檔本身(dwellingSlot 歸零、寫見聞錄);sect_dwelling 佔位與 dwelling_since 由呼叫端的伺服器路由清除
+export function autoLeaveDwelling(s: SaveData) {
+  if (s.dwellingSlot == null) return;
+  s.dwellingSlot = null;
+  log(s, "你精力已然盈滿,出關離開宗門仙境,將位置讓與同門。");
 }
 
 export function statsOf(s: SaveData) {
@@ -2300,6 +2329,44 @@ function applyActionInner(
       s.age += WANDER_LIFE;
       s.day = s.age;
       s.energy -= energyCost;
+      // 5.6 版彩蛋:0.05% 巧遇合歡宗女魔頭,精力被吸得一乾二淨(幽綠特殊對話框,須按「知道了」才會關閉)
+      if (Math.random() < WANDER_HEHUAN_CHANCE) {
+        s.energy = 0;
+        log(s, "雲遊途中,一縷幽綠香霧撲面而來——合歡宗女魔頭嫣然一笑,將你一身精力吸得一乾二淨。");
+        return {
+          save: s,
+          loot: {
+            title: "合 歡 宗 · 女 魔 頭",
+            success: false,
+            variant: "hehuan",
+            lines: [
+              "雲遊途中,幽綠香霧瀰漫山道,一名紅衣女子倚樹而笑。",
+              "「小道友,姊姊替你解解乏。」",
+              "回過神來,你已癱坐在地——全身精力被吸得一點不剩。",
+            ],
+          },
+        };
+      }
+      // 5.6 版:0.8% 運氣很差,弄丟一點先前雲遊得來的永久加成(從身上已有的加成中隨機挑一項)
+      if (Math.random() < WANDER_BAD_LUCK_CHANCE) {
+        const realm = REALMS[s.realmIdx];
+        const owned = WANDER_BOONS.filter((b) => (s[b.key] ?? 0) > 0);
+        if (owned.length > 0) {
+          const b = owned[rand(0, owned.length - 1)];
+          const lost = Math.min(s[b.key], b.gain(realm));
+          s[b.key] -= lost;
+          const line = `${b.label}永久 -${lost}。`;
+          log(s, `雲遊四海,時運不濟——途中遭逢險阻,${line}`);
+          return {
+            save: s,
+            loot: {
+              title: "雲 遊 · 時 運 不 濟",
+              success: false,
+              lines: ["五千載雲遊,屢遭險阻,先前所得機緣竟散去一些:", line],
+            },
+          };
+        }
+      }
       const roll = Math.random();
       // 4% 遭遇金仙境超級大 BOSS
       if (roll < 0.04) {
@@ -2345,25 +2412,10 @@ function applyActionInner(
       // 30% 永久屬性提升(固定比例:以「境界基礎值」的 3% 累加,非指數成長)
       if (roll < 0.405) {
         const realm = REALMS[s.realmIdx];
-        const kind = rand(0, 3);
-        let line: string;
-        if (kind === 0) {
-          const g = Math.max(5, Math.floor(realm.hpMax * 0.03));
-          s.boonHp += g;
-          line = `於仙山秘境洗髓伐毛,氣血上限永久 +${g}!`;
-        } else if (kind === 1) {
-          const g = Math.max(2, Math.floor(realm.atk * 0.03));
-          s.boonAtk += g;
-          line = `得一位隱世前輩指點武道,攻擊永久 +${g}!`;
-        } else if (kind === 2) {
-          const g = Math.max(2, Math.floor(realm.atk * 0.03));
-          s.boonDef += g;
-          line = `於古戰場悟得護體真意,防禦永久 +${g}!`;
-        } else {
-          const g = Math.max(2, Math.floor(realm.stage * 3));
-          s.boonSpeed += g;
-          line = `踏遍名山大川,身法漸臻化境,速度永久 +${g}!`;
-        }
+        const b = WANDER_BOONS[rand(0, WANDER_BOONS.length - 1)];
+        const g = b.gain(realm);
+        s[b.key] += g;
+        const line = `${b.gainText}${b.label}永久 +${g}!`;
         log(s, `雲遊四海,遍歷奇遇——${line}`);
         return {
           save: s,

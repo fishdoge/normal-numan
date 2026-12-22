@@ -3,7 +3,14 @@ import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { REALMS } from "@/game/data/realms";
 import { SECTS } from "@/game/data/sects";
 import { itemById, isKnownItem } from "@/game/data/items";
-import { sectDamageMultOfStages, applyDwellingExp, SaveData } from "@/game/engine";
+import {
+  sectDamageMultOfStages,
+  applyDwellingExp,
+  applyEnergyRegen,
+  isEnergyFull,
+  SaveData,
+} from "@/game/engine";
+import { sweepFullEnergyDwellers, pendingEnergyRegen } from "@/lib/dwelling";
 import {
   sectTierOf,
   nextSectTierOf,
@@ -190,6 +197,8 @@ export async function GET(req: NextRequest) {
   }
 
   await ensureDwellingSlots(sectId, cur.dwellingSlots);
+  // 5.6 版:精力已回滿的同門(含離線者)自動離開仙境,讓出位置
+  await sweepFullEnergyDwellers(sectId, tier);
   const dwellingRows = await sql`
     SELECT d.slot_idx, d.level, u.name AS occupant_name, d.occupant_user_id
     FROM sect_dwelling d LEFT JOIN users u ON u.id = d.occupant_user_id
@@ -476,6 +485,21 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "assignDwelling") {
+      // 5.6 版:精力已滿的人進去也會馬上被請出來,直接擋下
+      const [me] = (await sql`SELECT data, last_energy_at FROM saves WHERE user_id = ${user.id}`) as {
+        data: SaveData;
+        last_energy_at: string;
+      }[];
+      if (me?.data) {
+        const { points } = pendingEnergyRegen(me.last_energy_at, me.data.dwellingSlot != null, tier);
+        applyEnergyRegen(me.data, points);
+        if (isEnergyFull(me.data)) {
+          return NextResponse.json(
+            { error: "你精力已然盈滿,無需入仙境閉關;精力回滿的同門會自動離開仙境。" },
+            { status: 400 },
+          );
+        }
+      }
       // 先確保自己未停泊他處(同宗僅能佔一位),再原子搶佔目標空位
       await sql`UPDATE sect_dwelling SET occupant_user_id = NULL, updated_at = now()
         WHERE sect_id = ${sectId} AND occupant_user_id = ${user.id}`;

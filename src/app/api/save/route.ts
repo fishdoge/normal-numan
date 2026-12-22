@@ -6,8 +6,10 @@ import {
   ENERGY_REGEN_PER_TICK,
   dwellingEnergyBonusOf,
   normalizeSave,
+  isEnergyFull,
   SaveData,
 } from "@/game/engine";
+import { settleAndLeave, releaseDwellingOf } from "@/lib/dwelling";
 
 export const runtime = "nodejs";
 
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
   const revivalUsed = !!(userRows[0] as { revival_used: boolean } | undefined)?.revival_used;
 
   const rows =
-    await sql`SELECT data, last_life_at, last_energy_at FROM saves WHERE user_id = ${user.id}`;
+    await sql`SELECT data, last_life_at, last_energy_at, dwelling_since FROM saves WHERE user_id = ${user.id}`;
   if (!rows.length)
     return NextResponse.json({
       ok: true,
@@ -40,7 +42,12 @@ export async function GET(req: NextRequest) {
       isAdmin: user.is_admin,
     });
 
-  const row = rows[0] as { data: SaveData; last_life_at: string; last_energy_at: string };
+  const row = rows[0] as {
+    data: SaveData;
+    last_life_at: string;
+    last_energy_at: string;
+    dwelling_since: string | null;
+  };
   const hours = Math.max(
     0,
     Math.floor((Date.now() - new Date(row.last_life_at).getTime()) / 3600000),
@@ -74,13 +81,22 @@ export async function GET(req: NextRequest) {
   const energyMinutesConsumed = energyTicks * 5;
   if (energyPoints > 0 && save) applyEnergyRegen(save, energyPoints);
 
-  if ((hours > 0 || energyPoints > 0 || migrated) && save && !save.dead) {
+  // 5.6 版:精力回滿即自動離開宗門仙境(先結算仙境中尚未入帳的整點修為),讓出位置給同門
+  let leftDwelling = false;
+  if (save?.dwellingSlot != null && save.started && !save.dead && isEnergyFull(save)) {
+    await settleAndLeave(save, row.dwelling_since);
+    await releaseDwellingOf(user.id);
+    leftDwelling = true;
+  }
+
+  if ((hours > 0 || energyPoints > 0 || migrated || leftDwelling) && save && !save.dead) {
     ageGained = hours;
     if (hours > 0) applyRealTimeAging(save, hours);
     await sql`
       UPDATE saves SET data = ${JSON.stringify(save)}::jsonb,
         last_life_at = last_life_at + make_interval(hours => ${hours}),
-        last_energy_at = last_energy_at + make_interval(mins => ${energyMinutesConsumed})
+        last_energy_at = last_energy_at + make_interval(mins => ${energyMinutesConsumed}),
+        dwelling_since = CASE WHEN ${leftDwelling}::boolean THEN NULL ELSE dwelling_since END
       WHERE user_id = ${user.id}`;
   }
 

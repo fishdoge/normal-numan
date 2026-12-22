@@ -10,8 +10,10 @@ import {
   sectDamageMultOfStages,
   ENERGY_REGEN_PER_TICK,
   dwellingEnergyBonusOf,
+  isEnergyFull,
   SaveData,
 } from "@/game/engine";
+import { settleAndLeave, releaseDwellingOf } from "@/lib/dwelling";
 import { REALMS } from "@/game/data/realms";
 import { sectTierOf } from "@/game/data/sectTiers";
 
@@ -141,6 +143,14 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // 5.6 版:精力回滿即自動離開宗門仙境(上面已結算整點修為,這裡不必再算),讓出位置給同門
+  let leftDwelling = false;
+  if (save.dwellingSlot != null && !save.dead && isEnergyFull(save)) {
+    await settleAndLeave(save, null);
+    await releaseDwellingOf(user.id);
+    leftDwelling = true;
+  }
+
   // 宗門傷害加成:僅在實際造成傷害的行動時查詢,避免每次操作都打宗門聚合查詢
   const finalPayload: Record<string, unknown> = { ...(payload ?? {}) };
   if ((type === "cast" || type === "castBatch") && save.sectId) {
@@ -153,7 +163,7 @@ export async function POST(req: NextRequest) {
     UPDATE saves SET data = ${JSON.stringify(result.save)}::jsonb, updated_at = now(),
       last_life_at = last_life_at + make_interval(hours => ${hours}),
       last_energy_at = last_energy_at + make_interval(mins => ${energyMinutesConsumed}),
-      dwelling_since = CASE WHEN dwelling_since IS NOT NULL
+      dwelling_since = CASE WHEN ${leftDwelling}::boolean THEN NULL WHEN dwelling_since IS NOT NULL
         THEN dwelling_since + make_interval(hours => ${dwellingHours}) ELSE dwelling_since END
     WHERE user_id = ${user.id}`;
 

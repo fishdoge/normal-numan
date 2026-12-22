@@ -540,6 +540,11 @@ select:focus {
     0 0 0 2px var(--jade),
     0 10px 24px rgba(0, 0, 0, 0.45);
 }
+/* 卡面圖為暖褐紙底,夜色卡片上以濾色疊加讓底色隱去、只留主體 */
+.battle-card-art {
+  mix-blend-mode: screen;
+  filter: contrast(1.2);
+}
 .battle-card-bottom {
   color: var(--blue);
   border-top: 1px solid var(--line);

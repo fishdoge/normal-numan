@@ -52,17 +52,8 @@ import { elementLabel, equipSlotLabel } from "@/i18n/labelText";
 import { MONSTER_TEXT_EN } from "@/i18n/monsterText";
 import StoneAmount from "./StoneAmount";
 import { sceneOfLocation } from "@/game/data/sceneArt";
+import { techCardArt } from "@/game/data/cardArt";
 import { CardFlight, CardFlights } from "./fx";
-
-const CARD_ART: Record<Element, string> = {
-  金: "metal",
-  木: "wood",
-  水: "water",
-  火: "fire",
-  土: "earth",
-  無: "neutral",
-  煞: "neutral", // 3.19 版新增:尚無專屬卡面美術,暫沿用「無」屬性的中性圖,靠邊框/配色(紅黑)區分
-};
 
 // 太乙精魂對應的地域王 id(供英文翻譯查詢用,中文沿用既有 label)
 const TAIYI_SOUL_LORD_ID: Record<string, string> = {
@@ -801,7 +792,7 @@ export function CombatPanel() {
           id: `${stamp}-${slot}`,
           from: { x: r.left, y: r.top, w: r.width, h: r.height },
           to: { x: sigil.left + sigil.width / 2, y: sigil.top + sigil.height / 2 },
-          art: `/images/cards/${tech.id === "artifact_attack" ? "artifact" : CARD_ART[tech.element]}.webp`,
+          art: techCardArt(tech),
           color: ELEMENT_HEX[tech.element] ?? ELEMENT_HEX["無"],
           delay: i * 0.07,
         });
@@ -1045,7 +1036,7 @@ export function CombatPanel() {
                 </span>
                 <Image
                   className="battle-card-art"
-                  src={`/images/cards/${tech.id === "artifact_attack" ? "artifact" : CARD_ART[tech.element]}.webp`}
+                  src={techCardArt(tech)}
                   alt=""
                   width={96}
                   height={96}

@@ -577,7 +577,7 @@ body::after {
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
-  height: 172px;
+  height: 194px;
   padding: 11px 12px 10px;
   text-align: left;
   border: 1px solid;
@@ -736,10 +736,10 @@ body::after {
 }
 .battle-card-art {
   position: absolute;
-  top: 18px;
+  top: 10px;
   left: 50%;
-  width: 96px;
-  height: 96px;
+  width: 90px;
+  height: 90px;
   object-fit: cover;
   transform: translateX(-50%);
   -webkit-mask-image: radial-gradient(circle, #000 45%, transparent 74%);
@@ -1080,11 +1080,11 @@ body::after {
     gap: 7px;
   }
   .battle-card {
-    height: 166px;
+    height: 174px;
     padding: 8px 7px;
   }
   .battle-card-art {
-    top: 19px;
+    top: 15px;
     width: 76px;
     height: 76px;
   }

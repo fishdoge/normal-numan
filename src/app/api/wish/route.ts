@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
-import { WISH_COST_STONES, WISH_MAX_LEN } from "@/game/data/wish";
+import { WISH_COST_STONES, WISH_MAX_LEN, isWishCategory } from "@/game/data/wish";
 
 export const runtime = "nodejs";
 
@@ -11,19 +11,23 @@ export async function GET(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "未登入" }, { status: 401 });
 
   const rows = await sql`
-    SELECT w.id, w.name, w.wish, w.created_at, COALESCE((s.data->>'realmIdx')::int, 0) AS realm_idx
+    SELECT w.id, w.name, w.category, w.wish, w.created_at, COALESCE((s.data->>'realmIdx')::int, 0) AS realm_idx
     FROM wishes w LEFT JOIN saves s ON s.user_id = w.user_id
     ORDER BY w.id DESC LIMIT 100`;
   return NextResponse.json({ ok: true, wishes: (rows as unknown[]).reverse() });
 }
 
-// POST:{ wish } —— 供奉 20 仙元石留下一則願望(扣款與寫入同一個查詢,靈石不足就不寫入)
+// POST:{ category, wish } —— 供奉 20 仙元石留下一則願望(扣款與寫入同一個查詢,靈石不足就不寫入)
 export async function POST(req: NextRequest) {
   await ensureSchema();
   const user = await userFromToken(req.cookies.get("session")?.value);
   if (!user) return NextResponse.json({ error: "未登入" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
+  const category = body?.category;
+  if (!isWishCategory(category)) {
+    return NextResponse.json({ error: "請先選擇願望分類" }, { status: 400 });
+  }
   const text = String(body?.wish ?? "").trim();
   if (!text) return NextResponse.json({ error: "願望不可為空" }, { status: 400 });
   if ([...text].length > WISH_MAX_LEN) {
@@ -41,8 +45,8 @@ export async function POST(req: NextRequest) {
       RETURNING (data->>'stones')::bigint AS remaining
     ),
     ins AS (
-      INSERT INTO wishes (user_id, name, wish)
-      SELECT ${user.id}, ${user.name}, ${text} WHERE EXISTS (SELECT 1 FROM paid)
+      INSERT INTO wishes (user_id, name, category, wish)
+      SELECT ${user.id}, ${user.name}, ${category}, ${text} WHERE EXISTS (SELECT 1 FROM paid)
       RETURNING id
     )
     SELECT (SELECT remaining FROM paid) AS remaining, (SELECT id FROM ins) AS id`;

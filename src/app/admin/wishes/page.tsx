@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import AdminLogin from "@/components/admin/AdminLogin";
+import { WISH_CATEGORIES, wishCategoryLabel } from "@/game/data/wish";
 import "../admin.css";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ interface WishRow {
   user_id: number;
   username: string | null;
   name: string;
+  category: string | null;
   wish: string;
   created_at: string;
 }
@@ -31,7 +33,7 @@ export default async function AdminWishesPage() {
   if (!user?.is_admin) return <AdminLogin username={user?.username} />;
   await ensureSchema();
   const rows = (await sql`
-    SELECT w.id, w.user_id, u.username, w.name, w.wish, w.created_at
+    SELECT w.id, w.user_id, u.username, w.name, w.category, w.wish, w.created_at
     FROM wishes w LEFT JOIN users u ON u.id = w.user_id
     ORDER BY w.id DESC LIMIT 1000`) as WishRow[];
 
@@ -71,6 +73,12 @@ export default async function AdminWishesPage() {
           <span className="admin-overview-label">許願人數</span>
           <p>{new Set(rows.map((r) => r.user_id)).size}</p>
         </div>
+        {WISH_CATEGORIES.map((c) => (
+          <div key={c.id}>
+            <span className="admin-overview-label">{c.zh}</span>
+            <p>{rows.filter((r) => r.category === c.id).length}</p>
+          </div>
+        ))}
       </section>
 
       <section className="admin-ledger" aria-label="願望列表">
@@ -85,13 +93,14 @@ export default async function AdminWishesPage() {
                 <th>時間</th>
                 <th>道號</th>
                 <th>帳號</th>
+                <th>分類</th>
                 <th>願望</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>尚無人許願</td>
+                  <td colSpan={6}>尚無人許願</td>
                 </tr>
               ) : (
                 rows.map((r) => (
@@ -100,6 +109,7 @@ export default async function AdminWishesPage() {
                     <td>{date(r.created_at)}</td>
                     <td>{r.name}</td>
                     <td>{r.username ?? "—"}</td>
+                    <td>{wishCategoryLabel(r.category)}</td>
                     <td style={{ whiteSpace: "normal", minWidth: "16rem" }}>{r.wish}</td>
                   </tr>
                 ))

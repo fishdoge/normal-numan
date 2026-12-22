@@ -94,6 +94,8 @@ export function ensureSchema() {
         wish TEXT NOT NULL,
         created_at TIMESTAMPTZ DEFAULT now()
       )`;
+      // 願望分類:gameplay 遊戲性 / balance 平衡性 / expansion 拓展性 / setting 設定(見 src/game/data/wish.ts)
+      await sql`ALTER TABLE wishes ADD COLUMN IF NOT EXISTS category TEXT`;
       // 向仙班祈禱 · 六道輪迴盤(付費復活):終身僅可使用一次,用過即永久失效,不因轉世重修而重置
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS revival_used BOOLEAN NOT NULL DEFAULT false`;
       // 每次點擊「向仙班祈禱」建立一筆待付款請求,token = Stripe Checkout Session id,貫穿付款流程與 webhook 回呼,

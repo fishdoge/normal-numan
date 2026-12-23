@@ -243,13 +243,14 @@ body::after {
   position: relative;
   /* 5.0 版:妖獸欄位略為調矮(原本 250px 起跳且會吃掉所有剩餘高度),上限 400px,讓手牌與丹藥欄靠上一些。
      5.3 版:名稱/介紹與氣血條改為由上往下排列(原本都用絕對定位,視窗矮時介紹會壓到氣血條、圓環被切掉),
-     高度至少 290px,內容較長時跟著長高(不設上限,避免名稱換行太多時把氣血條擠出去裁掉) */
+     高度至少 290px,內容較長時跟著長高(不設上限,避免名稱換行太多時把氣血條擠出去裁掉)。
+     flex-basis 必須是 auto:寫死 290px 時高度不會隨內容增加,道祖特性一多氣血條就被 overflow 裁掉 */
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
   padding: 22px 4% 16px;
-  flex: 1 0 290px;
+  flex: 1 0 auto;
   min-height: 290px;
   overflow: hidden;
   border: 1px solid rgba(201, 162, 39, 0.34);
@@ -260,6 +261,10 @@ body::after {
 }
 .battle-arena::before {
   z-index: 2;
+}
+.battle-arena-main {
+  position: relative;
+  flex: 1 0 auto;
 }
 .battle-arena-copy {
   position: relative;
@@ -285,7 +290,7 @@ body::after {
   max-width: none;
   margin-top: 12px;
   color: #b6a383;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
 }
 /* 5.4 版:妖獸特性(道祖特技、地域王異能)列在介紹下方 */
@@ -295,16 +300,16 @@ body::after {
   flex-direction: column;
   gap: 2px;
   color: #f0c27a;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.6;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
 }
 .battle-sigil {
   position: absolute;
-  top: 4%;
+  top: 0;
   left: 56%;
   width: 40%;
-  height: 78%;
+  height: 100%;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -975,9 +980,6 @@ body::after {
   .battle-hand {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .battle-arena {
-    flex-basis: 290px;
-  }
 }
 @media (max-width: 640px) {
   .battle-header {
@@ -1033,16 +1035,16 @@ body::after {
     font-size: 10px;
   }
   .battle-sigil {
-    top: 35px;
-    left: 45%;
+    top: 0;
+    left: 50%;
     width: 50%;
-    height: 56%;
+    height: 104px;
   }
   .battle-sigil-ring {
-    width: 150px;
+    width: 104px;
   }
   .battle-sigil-glyph {
-    font-size: 80px;
+    font-size: 58px;
   }
   .battle-enemy-footer {
     display: block;
@@ -3107,9 +3109,28 @@ body::after {
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
-.battle-arena-copy .weather-badge {
-  margin: 6px 0 2px;
+.battle-arena > .weather-badge {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0;
+  font-size: 12px;
   white-space: normal;
+  background: rgba(7, 11, 17, 0.72);
+}
+@media (max-width: 640px) {
+  .battle-arena {
+    gap: 12px;
+  }
+  .battle-arena > .weather-badge {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .battle-traits {
+    font-size: 12px;
+    line-height: 1.5;
+  }
 }
 .weather-badge-left {
   opacity: 0.7;

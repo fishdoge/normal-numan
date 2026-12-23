@@ -470,7 +470,7 @@ select:focus {
 }
 .battle-scene::after {
   background:
-    linear-gradient(90deg, rgba(7, 11, 17, 0.88) 0%, rgba(7, 11, 17, 0.5) 42%, rgba(7, 11, 17, 0.05) 100%),
+    linear-gradient(90deg, rgba(7, 11, 17, 0.92) 0%, rgba(7, 11, 17, 0.78) 42%, rgba(7, 11, 17, 0.1) 75%),
     linear-gradient(0deg, rgba(7, 11, 17, 0.7) 0%, transparent 45%);
 }
 .battle-arena-copy h2,
@@ -592,6 +592,10 @@ select:focus {
   color: var(--jade) !important;
 }
 @media (max-width: 640px) {
+  /* 手機版特性文字橫跨整個寬度,右側也要壓暗才讀得清楚 */
+  .battle-scene::after {
+    background: linear-gradient(180deg, rgba(7, 11, 17, 0.5) 0%, rgba(7, 11, 17, 0.8) 45%, rgba(7, 11, 17, 0.88) 100%);
+  }
   .region-map-hint {
     display: none;
   }

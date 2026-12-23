@@ -825,45 +825,48 @@ export function CombatPanel() {
           }
         >
           <span className="battle-scene" aria-hidden="true" />
-          <div className="battle-arena-copy">
-            <span className={`chip ${ELEMENT_COLOR[mon.element]}`}>
-              {lang === "en" ? elementLabel(mon.element, lang) : `${mon.element}屬性`}
-            </span>
-            {isTianjieTrial ? (
-              <span className="chip text-red-400 border-red-500/60">{t("combatTianjieChip")}</span>
-            ) : isLord ? (
-              <span className="chip text-fuchsia-400 border-fuchsia-400/60">
-                {combat.futuFloor ? t("combatIllusionChip") : t("combatLordChip")}
+          {/* 天地靈氣獨立放在最上面一列,不與妖獸介紹、法陣重疊 */}
+          <WeatherBadge />
+          <div className="battle-arena-main">
+            <div className="battle-arena-copy">
+              <span className={`chip ${ELEMENT_COLOR[mon.element]}`}>
+                {lang === "en" ? elementLabel(mon.element, lang) : `${mon.element}屬性`}
               </span>
-            ) : mon.elite ? (
-              <span className="chip text-orange-300 border-orange-400/70">{t("combatEliteChip")}</span>
-            ) : null}
-            <h2>{displayName}</h2>
-            <p>{monsterDisplayDesc(mon, lang)}</p>
-            <WeatherBadge />
-            {combat.futuImmune && (
-              <span className={`chip ml-1.5 ${ELEMENT_COLOR[combat.futuImmune] ?? ""}`}>
-                {t("futuImmuneChip").replace("{el}", combat.futuImmune)}
+              {isTianjieTrial ? (
+                <span className="chip text-red-400 border-red-500/60">{t("combatTianjieChip")}</span>
+              ) : isLord ? (
+                <span className="chip text-fuchsia-400 border-fuchsia-400/60">
+                  {combat.futuFloor ? t("combatIllusionChip") : t("combatLordChip")}
+                </span>
+              ) : mon.elite ? (
+                <span className="chip text-orange-300 border-orange-400/70">{t("combatEliteChip")}</span>
+              ) : null}
+              <h2>{displayName}</h2>
+              <p>{monsterDisplayDesc(mon, lang)}</p>
+              {combat.futuImmune && (
+                <span className={`chip ml-1.5 ${ELEMENT_COLOR[combat.futuImmune] ?? ""}`}>
+                  {t("futuImmuneChip").replace("{el}", combat.futuImmune)}
+                </span>
+              )}
+              {monsterTraitsOf(mon.id).length > 0 && (
+                <ul className="battle-traits">
+                  {monsterTraitsOf(mon.id).map((tr) => (
+                    <li key={tr}>◆ {tr}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="battle-sigil" aria-hidden="true" ref={sigilRef}>
+              <span className="battle-sigil-ring" />
+              <span
+                key={lastMonsterHitId ?? "idle"}
+                className={`battle-sigil-glyph${lastMonsterHitId ? " battle-sigil-glyph-shake" : ""}`}
+              >
+                {elementGlyph[mon.element] ?? "妖"}
               </span>
-            )}
-            {monsterTraitsOf(mon.id).length > 0 && (
-              <ul className="battle-traits">
-                {monsterTraitsOf(mon.id).map((tr) => (
-                  <li key={tr}>◆ {tr}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="battle-sigil" aria-hidden="true" ref={sigilRef}>
-            <span className="battle-sigil-ring" />
-            <span
-              key={lastMonsterHitId ?? "idle"}
-              className={`battle-sigil-glyph${lastMonsterHitId ? " battle-sigil-glyph-shake" : ""}`}
-            >
-              {elementGlyph[mon.element] ?? "妖"}
-            </span>
-            {castEffect && <span key={castEffect.id} className="battle-cast-flash" />}
-            <HitImpact side="monster" />
+              {castEffect && <span key={castEffect.id} className="battle-cast-flash" />}
+              <HitImpact side="monster" />
+            </div>
           </div>
           <div className="battle-enemy-footer">
             <div className="battle-enemy-health relative">

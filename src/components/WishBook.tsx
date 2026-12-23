@@ -3,6 +3,7 @@
 // 5.6 版祈願冊:表單式填寫——先選分類(遊戲性 / 平衡性 / 拓展性 / 設定),再寫內容,
 // 送出前跳確認框,確認支付 20 仙元石後才寫入。每則願望各自一張卡片,所有人的願望都看得到。
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useGame } from "@/game/store";
 import { useT } from "@/i18n/useT";
 import { REALMS } from "@/game/data/realms";
@@ -68,6 +69,16 @@ export default function WishBook() {
     if (el) el.scrollTo({ top: el.scrollHeight });
   }, [wishes]);
 
+  // 確認視窗開啟時,按 Esc 可取消(支付中除外)
+  useEffect(() => {
+    if (!confirming || busy) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setConfirming(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirming, busy]);
+
   const len = [...text.trim()].length;
   const canSubmit = !!category && len > 0 && len <= WISH_MAX_LEN && !busy;
   const enough = stones >= WISH_COST_STONES;
@@ -103,7 +114,7 @@ export default function WishBook() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
       <p className="text-xs text-fuchsia-300/90 shrink-0">[{tt("wishNote")}]</p>
 
       {/* 願望列表:每則一張獨立卡片 */}
@@ -175,33 +186,60 @@ export default function WishBook() {
           />
         </div>
 
-        {msg && <p className={`text-xs ${msg.ok ? "text-jade" : "text-vermillion"}`}>{msg.text}</p>}
-
-        {confirming ? (
-          <div className="border border-fuchsia-400/40 bg-fuchsia-400/10 rounded-sm p-2 space-y-1.5">
-            <p className="text-xs text-cream">
-              {tt("wishConfirmLine").replace("{cat}", wishCategoryLabel(category, lang))}
-            </p>
-            <p className="text-[11px] text-faded">
-              {tt("wishYouHave")} <StoneAmount n={stones} />
-            </p>
-            {!enough && <p className="text-xs text-vermillion">{tt("wishNotEnough")}</p>}
-            <div className="flex gap-2">
-              <button className="btn flex-1" disabled={!canSubmit || !enough} onClick={pay}>
-                {busy ? tt("wishPaying") : tt("btnWishPay")}
-              </button>
-              <button className="btn" disabled={busy} onClick={() => setConfirming(false)}>
-                {tt("wishCancel")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button className="btn w-full" disabled={!canSubmit} onClick={() => setConfirming(true)}>
-            {tt("btnWish")}
-          </button>
+        {msg && !confirming && (
+          <p className={`text-xs ${msg.ok ? "text-jade" : "text-vermillion"}`}>{msg.text}</p>
         )}
+
+        <button
+          className="btn w-full"
+          disabled={!canSubmit}
+          onClick={() => {
+            setMsg(null);
+            setConfirming(true);
+          }}
+        >
+          {tt("btnWish")}
+        </button>
         <p className="text-[11px] text-faded/70">{tt("wishCostNote").replace("{n}", String(WISH_MAX_LEN))}</p>
       </div>
+
+      {/* 確認視窗掛在 body 上置中顯示:面板高度固定且會裁切,放在面板內確認鈕會被擋住 */}
+      {confirming &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4"
+            onClick={() => !busy && setConfirming(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={tt("btnWish")}
+              className="panel w-full max-w-sm max-h-[90dvh] overflow-y-auto space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="text-sm text-cream">
+                {tt("wishConfirmLine").replace("{cat}", wishCategoryLabel(category, lang))}
+              </p>
+              <p className="text-sm text-cream/90 break-words border border-faded/20 bg-smoke/40 rounded-sm px-2 py-1.5">
+                {text.trim()}
+              </p>
+              <p className="text-xs text-faded">
+                {tt("wishYouHave")} <StoneAmount n={stones} />
+              </p>
+              {!enough && <p className="text-xs text-vermillion">{tt("wishNotEnough")}</p>}
+              {msg && !msg.ok && <p className="text-xs text-vermillion">{msg.text}</p>}
+              <div className="flex gap-2">
+                <button className="btn flex-1" disabled={!canSubmit || !enough} onClick={pay}>
+                  {busy ? tt("wishPaying") : tt("btnWishPay")}
+                </button>
+                <button className="btn" disabled={busy} onClick={() => setConfirming(false)}>
+                  {tt("wishCancel")}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

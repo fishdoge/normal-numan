@@ -93,6 +93,7 @@ export const ITEMS: ItemDef[] = [
   { id: "yanshouguo", name: "延壽果", kind: "herb", desc: "萬載一熟的延壽靈果,可遇不可求。", price: 80000, life: 300 },
   { id: "panlongtao", name: "蟠龍壽桃", kind: "herb", desc: "傳說自仙界流落的壽桃,龍紋盤繞。", price: 500000, life: 1000 },
   { id: "panlongtaoshu", name: "玄命果", kind: "herb", desc: "逆天改命，延長壽源，源壽無疆。", price: 50000000, life: 20000 },
+  { id: "changyuanguo", name: "長元果", kind: "herb", desc: "長生元氣凝成的靈果,入口即化,綿延壽數。", price: 0, life: 2000 }, // 5.6 版:黑市 5 美利堅靈石
 
   // ── 領主獎勵(地域王掉落,坊市不售) ──
   { id: "zengyuandan", name: "增元丹", kind: "pill", desc: "地域王內丹煉成的奇丹,屬天地造化之物。", price: 100000, lifePct: 0.05 },

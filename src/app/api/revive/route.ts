@@ -3,6 +3,7 @@ import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { SaveData } from "@/game/engine";
 import { createCheckout, REVIVAL_CHECKOUT_NAME, REVIVAL_PRICE_USD } from "@/lib/payments";
 import { REVIVAL_PRODUCT_ID } from "@/lib/stripeCatalog";
+import { reconcileToken } from "@/lib/fulfillment";
 
 export const runtime = "nodejs";
 
@@ -58,8 +59,16 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token");
   if (!token) return NextResponse.json({ error: "缺少 token" }, { status: 400 });
 
-  const rows = await sql`
-    SELECT status FROM revival_requests WHERE token = ${token} AND user_id = ${user.id}`;
-  const status = (rows[0] as { status: string } | undefined)?.status ?? "not_found";
+  const read = async () =>
+    ((
+      await sql`
+    SELECT status FROM revival_requests WHERE token = ${token} AND user_id = ${user.id}`
+    )[0] as { status: string } | undefined)?.status ?? "not_found";
+  let status = await read();
+  // 還沒收到 webhook:直接向 Stripe 查詢這筆 Session,已付款就當場復活
+  if (status === "pending") {
+    await reconcileToken(token);
+    status = await read();
+  }
   return NextResponse.json({ ok: true, status });
 }

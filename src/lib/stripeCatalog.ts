@@ -3,7 +3,7 @@
 // - 價格用 lookup_key 標記(含金額,例如 nh_bm_beilidan_usd_1000),改價時同步會建立新價格並停用舊的
 // 同步指令:npm run stripe:sync(見 scripts/stripe-sync-products.ts)
 import type Stripe from "stripe";
-import { BLACK_MARKET_CATALOG, REVIVAL_PRICE_USD } from "../game/data/blackMarket";
+import { BLACK_MARKET_CATALOG, REVIVAL_PRICE_USD, TIANTING_DONATION_USD } from "../game/data/blackMarket";
 import { itemById } from "../game/data/items";
 
 export interface StripeCatalogEntry {
@@ -15,6 +15,7 @@ export interface StripeCatalogEntry {
 }
 
 export const REVIVAL_PRODUCT_ID = "nh_revival";
+export const TIANTING_PRODUCT_ID = "nh_tianting";
 export const blackMarketProductId = (itemId: string) => `nh_bm_${itemId}`;
 export const lookupKeyOf = (e: { productId: string; priceUsd: number }) =>
   `${e.productId}_usd_${Math.round(e.priceUsd * 100)}`;
@@ -27,6 +28,13 @@ export function stripeCatalog(): StripeCatalogEntry[] {
       description: "道隕後死而復生,修為、境界、裝備、庫存原封不動(終身限用一次)",
       priceUsd: REVIVAL_PRICE_USD,
       metadata: { kind: "revival" },
+    },
+    {
+      productId: TIANTING_PRODUCT_ID,
+      name: "協助建造天庭",
+      description: "捐獻建造天庭,道號與事蹟將永遠刻在三生石上",
+      priceUsd: TIANTING_DONATION_USD,
+      metadata: { kind: "tianting" },
     },
     ...BLACK_MARKET_CATALOG.map(({ itemId, priceUsd }) => {
       const item = itemById(itemId);

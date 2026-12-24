@@ -8,15 +8,22 @@ import { itemById } from "../data/items";
 afterEach(() => setWeatherOverride(null));
 
 describe("黑市目錄", () => {
-  it("只剩玄命果 / 倍力丹 / 玄天法果 / 天命果 / 祈天盤,且都有對應道具", () => {
+  it("玄命果 / 長元果 / 倍力丹 / 玄天法果 / 天命果 / 祈天盤,且都有對應道具", () => {
     expect(BLACK_MARKET_CATALOG.map((e) => [e.itemId, e.priceUsd])).toEqual([
       ["panlongtaoshu", 30],
+      ["changyuanguo", 5],
       ["beilidan", 10],
       ["xuantian_faguo", 25],
       ["tianming_guo", 15],
       ["qitianpan", 10],
     ]);
     for (const e of BLACK_MARKET_CATALOG) expect(itemById(e.itemId), e.itemId).toBeTruthy();
+  });
+});
+
+describe("長元果", () => {
+  it("壽元上限 +2000", () => {
+    expect(itemById("changyuanguo")?.life).toBe(2000);
   });
 });
 

@@ -55,6 +55,7 @@ export const ITEM_TEXT_EN: Record<string, { name: string; desc: string; effect?:
   yanshouguo: { name: "Life-Extending Fruit", desc: "A life-extending spirit fruit that ripens once in ten thousand years, nearly impossible to find." },
   panlongtao: { name: "Coiled-Dragon Peach", desc: "A legendary peach said to have drifted down from the immortal realms, wreathed in dragon patterns." },
   panlongtaoshu: { name: "Mystic-Fate Fruit", desc: "Defies fate itself, extending the wellspring of life without limit." },
+  changyuanguo: { name: "Enduring-Origin Fruit", desc: "A spirit fruit condensed from the qi of long life; it melts on the tongue and lengthens one's years." },
   xuantian_faguo: { name: "Xuantian Dharma Fruit", desc: "A fruit of the Xuantian spirit root, holding a wisp of pure heavenly qi." },
   tianming_guo: { name: "Heaven's Mandate Fruit", desc: "A rare fruit from the land of destiny that kindles the life-fire and thickens the blood." },
   qitianpan: { name: "Heaven-Prayer Disc", desc: "An ancient augur's disc able to stir the heavens of a single region." },

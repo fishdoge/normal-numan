@@ -9,8 +9,14 @@ export interface BlackMarketEntry {
 // 向仙班祈禱 · 六道輪迴盤付費復活價格(USD),與黑市共用此純資料檔,理由同上(避免前端引入 Stripe SDK)
 export const REVIVAL_PRICE_USD = 15;
 
+// 5.6 版:協助建造天庭(純捐獻,不發道具):付款成功後道號與事蹟刻上大陸遊歷「三生石」
+// 走黑市同一條購買流程,以這個保留 id 當作 item_purchase_requests.item_id
+export const TIANTING_ITEM_ID = "__tianting__";
+export const TIANTING_DONATION_USD = 200;
+
 export const BLACK_MARKET_CATALOG: BlackMarketEntry[] = [
   { itemId: "panlongtaoshu", priceUsd: 30 }, // 玄命果:延壽
+  { itemId: "changyuanguo", priceUsd: 5 }, // 長元果:壽元上限 +2000(5.6 版)
   { itemId: "beilidan", priceUsd: 10 }, // 倍力丹:精力上限 +10%(最多 5 顆)
   { itemId: "xuantian_faguo", priceUsd: 25 }, // 玄天法果:法力上限 +10%(終身 1 顆)
   { itemId: "tianming_guo", priceUsd: 15 }, // 天命果:氣血上限 +10%(最多 2 顆)

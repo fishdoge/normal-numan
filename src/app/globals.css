@@ -2084,6 +2084,18 @@ body::after {
   border-color: #fcd34d;
   color: #fde68a;
 }
+/* 5.6 版:三生石彩蛋——淡紫微光 */
+.region-marker.is-sansheng .region-marker-seal {
+  border-color: #c4b5fd;
+  color: #ede9fe;
+  box-shadow:
+    0 0 0 3px rgba(13, 11, 8, 0.75),
+    0 0 14px rgba(196, 181, 253, 0.45);
+}
+.sansheng-list {
+  max-height: 14rem;
+  overflow-y: auto;
+}
 .region-map-hint {
   position: absolute;
   left: 0;

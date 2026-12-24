@@ -38,7 +38,7 @@ import { ITEMS, itemById, isXuantianArtifact } from "@/game/data/items";
 import { REALMS } from "@/game/data/realms";
 import { SECTS } from "@/game/data/sects";
 import { techById } from "@/game/data/techniques";
-import { BLACK_MARKET_CATALOG } from "@/game/data/blackMarket";
+import { BLACK_MARKET_CATALOG, TIANTING_DONATION_USD, TIANTING_ITEM_ID } from "@/game/data/blackMarket";
 import { WEATHER_KINDS, WEATHER_INFO, weatherEffectText } from "@/game/data/weather";
 import { ITEM_SECTIONS } from "@/game/data/itemSections";
 import {
@@ -1086,6 +1086,21 @@ function BlackMarketSection() {
           </div>
         );
       })}
+      {/* 5.6 版:協助建造天庭(純捐獻,不換道具):道號與事蹟刻上大陸遊歷的「三生石」 */}
+      <div className="flex items-center justify-between border border-amber-300/40 bg-amber-300/5 rounded-sm p-2.5">
+        <div className="min-w-0">
+          <span className="font-bold text-amber-200">{t("tiantingName")}</span>
+          <p className="text-xs text-faded">{t("tiantingDesc").replace("{n}", String(TIANTING_DONATION_USD))}</p>
+        </div>
+        <button
+          className="btn shrink-0 ml-3 border-amber-300/60 text-amber-300 hover:bg-amber-300/15"
+          disabled={buyingId === TIANTING_ITEM_ID}
+          onClick={() => buy(TIANTING_ITEM_ID)}
+          title={`USD ${TIANTING_DONATION_USD}`}
+        >
+          {buyingId === TIANTING_ITEM_ID ? t("payingBtn") : `${TIANTING_DONATION_USD} ${t("usSpiritStones")}`}
+        </button>
+      </div>
       {err && <p className="text-xs text-vermillion">{err}</p>}
     </div>
   );

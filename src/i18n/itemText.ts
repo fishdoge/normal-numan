@@ -1,7 +1,9 @@
 // 物品英文翻譯對照表(1.21 版新增)——僅收錄英文,中文以 items.ts 本身為準。
 // 依「基底 id」查詢(品質浮動道具的 "id@113" 會先拆除 @ 後綴)。
 import { Language, DictKey } from "./dict";
-import { ItemDef, formatStones } from "@/game/types";
+import { Element, ItemDef, formatStones } from "@/game/types";
+import { parseMingqiVariant } from "@/game/data/items";
+import { ELEMENT_LABEL_EN } from "./labelText";
 import { techById } from "@/game/data/techniques";
 import { RECIPES } from "@/game/data/world";
 import { techDisplayName } from "./techText";
@@ -58,6 +60,16 @@ export const ITEM_TEXT_EN: Record<string, { name: string; desc: string; effect?:
   changyuanguo: { name: "Enduring-Origin Fruit", desc: "A spirit fruit condensed from the qi of long life; it melts on the tongue and lengthens one's years." },
   xuantian_faguo: { name: "Xuantian Dharma Fruit", desc: "A fruit of the Xuantian spirit root, holding a wisp of pure heavenly qi." },
   tianming_guo: { name: "Heaven's Mandate Fruit", desc: "A rare fruit from the land of destiny that kindles the life-fire and thickens the blood." },
+  piaomiaofu: { name: "Drifting-Mist Talisman", desc: "A black-market spatial talisman, its runes like drifting cloud; crush it and you are ten thousand miles away.", effect: "Immortal Realm only: pick an opened immortal zone on the world map and arrive instantly (faction tolls still apply)" },
+  mq_dingyuan: { name: "Settled-Origin Fate Disc", desc: "When a lord of Nascent Soul rank or above falls, shards of its fate condense into this disc.", effect: "Breakthrough +4% and one random elemental damage bonus (12%–14%); usable from Nascent Soul" },
+  mq_jinxian: { name: "Golden Immortal Fate Seal", desc: "A jade seal cast from a wisp of the Grand Supreme Golden Immortal's fate-fire.", effect: "Breakthrough +5% and one random elemental damage bonus (14%–16%); usable from Nascent Soul" },
+  mq_honghuang: { name: "Primordial Fate Cauldron", desc: "A small cauldron smelted from the fortunes of the primordial lords.", effect: "Breakthrough +6% and one random elemental damage bonus (16%–18%); usable from Nascent Soul" },
+  mq_taixu: { name: "Great Void Fate Mirror", desc: "A fate mirror that shows past and present lives, shed only when the Immortal Realm's mightiest fall.", effect: "Breakthrough +8% and one random elemental damage bonus (18%–20%); usable from Nascent Soul" },
+  mq_daozu: { name: "Dao Ancestor Fate Wheel", desc: "A fate wheel engraved by a Dao Ancestor with their own Great Dao; one turn, one lifetime.", effect: "Breakthrough +12% and one random elemental damage bonus (21%–23%); usable from Nascent Soul" },
+  pet_bingpo_qilin: { name: "Ice-Soul Snow Qilin", desc: "A snow qilin born of the Northern Frost's ancient ice; its breath turns to frost.", effect: "Water damage +16%" },
+  pet_jinwu_chu: { name: "Golden Crow Chick", desc: "A chick left by the three-legged Golden Crow, true sun-fire flickering between its feathers.", effect: "Fire damage +18%" },
+  pet_qiongqi_you: { name: "Qiongqi Cub", desc: "The cub of the primordial beast king Qiongqi, wings like blades, savagery untamed.", effect: "Metal damage +20%" },
+  pet_yaochi_qingluan: { name: "Jade Pool Azure Luan", desc: "The azure luan of the Jade Pool's Dao Ancestor; one clear cry and all trees bloom anew.", effect: "Wood damage +23%" },
   qitianpan: { name: "Heaven-Prayer Disc", desc: "An ancient augur's disc able to stir the heavens of a single region." },
 
   // ── 領主獎勵 ──
@@ -222,6 +234,9 @@ function splitQualityId(id: string): { baseId: string; suffix: string } {
   const at = id.indexOf("@");
   if (at === -1) return { baseId: id, suffix: "" };
   const baseId = id.slice(0, at);
+  // 5.6 版命器:"mq_dingyuan@火13" → 〔Fire 13%〕
+  const mq = parseMingqiVariant(id);
+  if (mq) return { baseId, suffix: `[${ELEMENT_LABEL_EN[mq.el]} ${mq.pct}%]` };
   const quality = Number(id.slice(at + 1));
   const pct = quality - 100;
   return { baseId, suffix: `(${pct >= 0 ? "+" : ""}${pct}%)` };
@@ -287,6 +302,13 @@ export function itemStatLine(item: ItemDef, t: (k: DictKey) => string, lang: Lan
   if (item.speedBonus) parts.push(t("statLineSpeed").replace("{n}", String(item.speedBonus)));
   if (item.stoneMult) parts.push(t("statLineStoneMult").replace("{n}", String(item.stoneMult)));
   if (item.breakBonus) parts.push(t("statLineBreakBonus").replace("{n}", String(Math.round(item.breakBonus * 100))));
+  for (const [el, v] of Object.entries(item.elemDmg ?? {})) {
+    parts.push(
+      t("statLineElemDmg")
+        .replace("{el}", lang === "en" ? (ELEMENT_LABEL_EN[el as Element] ?? el) : el)
+        .replace("{n}", String(Math.round((v ?? 0) * 100))),
+    );
+  }
   if (item.reqStage) parts.push(t("statLineReqStage").replace("{n}", String(item.reqStage)));
   if (item.dropOnly) parts.push(t("statLineDropOnly"));
   const effect = itemDisplayEffect(item, lang);

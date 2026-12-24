@@ -21,4 +21,5 @@ export const BLACK_MARKET_CATALOG: BlackMarketEntry[] = [
   { itemId: "xuantian_faguo", priceUsd: 25 }, // 玄天法果:法力上限 +10%(終身 1 顆)
   { itemId: "tianming_guo", priceUsd: 15 }, // 天命果:氣血上限 +10%(最多 2 顆)
   { itemId: "qitianpan", priceUsd: 10 }, // 祈天盤:自選當前時段的天地靈氣(僅對自己生效)
+  { itemId: "piaomiaofu", priceUsd: 2 }, // 飄渺符:仙界限定,瞬移到任一已開通的仙域(5.6 版)
 ];

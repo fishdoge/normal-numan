@@ -4,6 +4,7 @@ import { SaveData } from "@/game/engine";
 import { createCheckout, REVIVAL_CHECKOUT_NAME, REVIVAL_PRICE_USD } from "@/lib/payments";
 import { REVIVAL_PRODUCT_ID } from "@/lib/stripeCatalog";
 import { reconcileToken } from "@/lib/fulfillment";
+import { logCheckoutCreated } from "@/lib/paymentLog";
 
 export const runtime = "nodejs";
 
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   await sql`INSERT INTO revival_requests (token, user_id) VALUES (${checkout.id}, ${user.id})`;
+  await logCheckoutCreated({ token: checkout.id, userId: user.id, kind: "revival", itemId: null, amountUsd: REVIVAL_PRICE_USD });
 
   return NextResponse.json({ ok: true, token: checkout.id, url: checkout.url });
 }

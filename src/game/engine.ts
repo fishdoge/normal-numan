@@ -3,8 +3,8 @@ import { COUNTERS, Element, Monster, ItemDef, Location, Recipe, Technique, forma
 import { REALMS, REALM_BREAK_PILL, LEGACY_XIAN_REALM_IDS, LEGACY_XIAN_REALM_BASE, REALM_SCHEMA } from "./data/realms";
 import { SECTS } from "./data/sects";
 import { techById } from "./data/techniques";
-import { itemById, ITEMS, XUANTIAN_ARTIFACT_IDS, RETIRED_ITEMS, isXuantianArtifact } from "./data/items";
-import { LOCATIONS, MONSTERS, RECIPES, REGIONS, ELITE_SPAWNS, ELITE_SPAWN_CHANCE } from "./data/world";
+import { itemById, ITEMS, XUANTIAN_ARTIFACT_IDS, RETIRED_ITEMS, isXuantianArtifact, rollMingqiId } from "./data/items";
+import { LOCATIONS, MONSTERS, RECIPES, REGIONS, ELITE_SPAWNS, ELITE_SPAWN_CHANCE, mingqiDropsOf } from "./data/world";
 import { MISSIONS } from "./data/missions";
 import { weatherFor, weatherSlotOf, playerWeatherMult, elementWeatherMult, WEATHER_KINDS, WEATHER_INFO, WeatherKind, WeatherPick } from "./data/weather";
 import { dwellingLevelOf } from "./data/sectTiers";
@@ -432,6 +432,32 @@ export function autoLeaveDwelling(s: SaveData) {
   log(s, "你精力已然盈滿,出關離開宗門仙境,將位置讓與同門。");
 }
 
+// 5.6 版:飄渺符(黑市 2 USD)——仙界之內瞬移到任一已開通的仙域;派系領地過路費照付
+export const PIAOMIAO_FU = "piaomiaofu";
+function piaomiaoTeleport(s: SaveData, to: string): { save: SaveData; error?: string } {
+  if ((s.inventory[PIAOMIAO_FU] ?? 0) < 1) return { save: s, error: "你身上沒有飄渺符。" };
+  if (s.location?.visit) return { save: s, error: "身處下界,飄渺符的空間之力無從施展。" };
+  const t = s.location?.travel;
+  if (t && t.kind !== "fly") return { save: s, error: "身在界壁通道之中,飄渺符無從施展。" };
+  const from = t ? t.from : currentZoneOf(s);
+  const fromZone = zoneById(from);
+  if (fromZone?.tier !== "xianjie") return { save: s, error: "飄渺符僅能在仙界使用。" };
+  const dest = zoneById(to);
+  if (!dest || dest.tier !== "xianjie") return { save: s, error: "飄渺符只能瞬移到仙界的仙域。" };
+  if (dest.id === from && !t) return { save: s, error: "你已身在此地。" };
+  if (!zoneUnlocked(s, dest)) return { save: s, error: `尚未開通【${dest.name}】(${dest.unlockHint ?? "另有機緣"})。` };
+  const toll = tollOf(s, dest.id);
+  if (s.stones < toll) {
+    return { save: s, error: `前往【${dest.name}】須繳${ownerOfZone(dest.id)!.name}過路費 ${formatStones(toll)},你囊中不足。` };
+  }
+  s.stones -= toll;
+  take(s, PIAOMIAO_FU);
+  s.location = { ...s.location!, zone: dest.id, travel: undefined };
+  const tollNote = toll > 0 ? `(繳交${ownerOfZone(dest.id)!.name}過路費 ${formatStones(toll)})` : "";
+  log(s, `你捏碎【飄渺符】,雲霧一捲——人已到了【${zoneLabel(dest.id)}】${tollNote}。`);
+  return { save: s };
+}
+
 export function statsOf(s: SaveData) {
   const realm = REALMS[s.realmIdx];
   const sect = SECTS.find((x) => x.id === s.sectId);
@@ -477,6 +503,13 @@ export function statsOf(s: SaveData) {
   const speed = realm.atk + Math.floor(sumSpeed) + realm.stage * 5 + (s.boonSpeed ?? 0);
   const stoneMult = pet?.stoneMult ?? 1;
   const breakBonus = ming?.breakBonus ?? 0;
+  // 5.6 版:裝備帶來的屬性傷害加成(命器隨機屬性、靈寵),各槽相加
+  const gearEl: Partial<Record<Element, number>> = {};
+  for (const g of gear) {
+    for (const [el, v] of Object.entries(g?.elemDmg ?? {}) as [Element, number][]) {
+      gearEl[el] = (gearEl[el] ?? 0) + v;
+    }
+  }
   return {
     realm,
     sect,
@@ -489,6 +522,7 @@ export function statsOf(s: SaveData) {
     speed,
     stoneMult,
     breakBonus,
+    gearEl,
     weaponEl: weapon?.element ?? talisman?.element,
     tengfu: tf,
   };
@@ -1842,6 +1876,15 @@ function winCombat(s: SaveData): Modal {
       dropIds.push(d.id);
     }
   }
+  // 5.6 版:高階地域王與道祖極低機率掉落命器(屬性與屬性傷害於掉落時隨機決定)
+  for (const d of mingqiDropsOf(mon.id)) {
+    if (Math.random() < d.chance * dropMult) {
+      const id = rollMingqiId(d.tier);
+      give(s, id);
+      dropNames.push(itemById(id).name);
+      dropIds.push(id);
+    }
+  }
   const expGain = monsterExpOf(mon);
   s.exp += expGain;
   s.stones += stones;
@@ -2790,7 +2833,7 @@ function applyActionInner(
       }
 
       const mon = monsterById(s.combat.monsterId);
-      const { atk, weaponEl, hpMax } = statsOf(s);
+      const { atk, weaponEl, hpMax, gearEl } = statsOf(s);
       const sectMult = Number(payload.sectDamageMult ?? 1);
       const weaken = atkMultFromStatus(s.combat.playerStatus);
       const buff = s.combat.pendingElementBuff;
@@ -2826,7 +2869,9 @@ function applyActionInner(
         if (t.crossElementPct) p *= 1 + t.crossElementPct * (distinctElementCount - 1);
         if (buff && buff.element === effEl(t)) p *= 1 + buff.pct;
         // 滕符陣屬性加成(4.2 版):多屬性符寶取加成最高的屬性,再加上全屬性加成
-        const tfEl = Math.max(...elemsOf(t).map((el) => tengfuEl.el[el] ?? 0)) + tengfuEl.allEl;
+        // 5.6 版:命器 / 靈寵的屬性傷害與滕符陣屬性加成相加(多屬性符寶同樣取最高者)
+        const tfEl =
+          Math.max(...elemsOf(t).map((el) => (tengfuEl.el[el] ?? 0) + (gearEl[el] ?? 0))) + tengfuEl.allEl;
         if (tfEl > 0) p *= 1 + tfEl;
         // 雙/三屬性符寶(3.14 版新增):相剋倍率取所有屬性中最高者,天生百搭、不怕撞上被剋的屬性
         const mult = Math.max(...elemsOf(t).map((el) => elementMult(el, mon.element, mon.ignoresCounters)));
@@ -2999,7 +3044,8 @@ function applyActionInner(
         return { save: s };
       }
       const mon = monsterById(s.combat.monsterId);
-      const { atk } = statsOf(s);
+      const { atk, gearEl } = statsOf(s);
+      const gearElMult = 1 + (gearEl[tech.element] ?? 0);
       const mult = elementMult(tech.element, mon.element, mon.ignoresCounters);
       const level = techLevelOf(s, techId);
       const lvlMult = techPowerMult(level);
@@ -3027,7 +3073,7 @@ function applyActionInner(
           Math.max(
             1,
             Math.floor(
-              atk * tech.power * lvlMult * mult * sectMult * weaken * shaqiMult *
+              atk * tech.power * lvlMult * mult * gearElMult * sectMult * weaken * shaqiMult *
                 playerWeatherMult(weatherFor(s.weatherPick, Date.now()).kind, tech, [tech.element]) *
                 futuImmuneMult(s, [tech.element]) *
                 (0.9 + Math.random() * 0.2),
@@ -3510,6 +3556,9 @@ function applyActionInner(
       }
 
       // 界域殘圖(5.4 版):完全隨機開啟輪迴界/真魔界/灰仙界/積菱空境/茶水仙域其一;抽到已開通的就白白耗掉
+      if (itemId === PIAOMIAO_FU) {
+        return { save: s, error: "飄渺符須在遊歷探索的輿圖上點選目的地仙域,再按「捏碎飄渺符」使用。" };
+      }
       if (itemId === JIEYU_CANTU) {
         if (s.combat) return { save: s, error: "激戰之中,無法使用。" };
         if (realm.stage < 10) return { save: s, error: "此物玄奧非常,唯真仙以上方能啟用。" };
@@ -3633,6 +3682,8 @@ function applyActionInner(
     // 同一界內移動:mode "fly" 沿航路飛遁(真實時間,坐騎縮短);"portal" 支付傳送陣費用瞬間抵達
     case "travel": {
       if (s.combat) return { save: s, error: "激戰之中,無法脫身遠行。" };
+      // 5.6 版飄渺符:仙界限定,選定已開通的仙域立即瞬移;飛遁途中也能捏碎,從出發地直接改到目的地
+      if (payload.mode === "piaomiao") return piaomiaoTeleport(s, String(payload.to ?? ""));
       if (s.location?.travel) return { save: s, error: "你已在趕路途中。" };
       const from = currentZoneOf(s);
       const dest = zoneById(String(payload.to ?? ""));

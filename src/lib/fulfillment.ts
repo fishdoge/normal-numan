@@ -5,6 +5,7 @@
 // 兩條路可能同時抵達,發放前一律以 *_requests.status 由 pending → processing 原子搶佔,只有搶到的那次會執行。
 import { sql } from "@/lib/db";
 import { stripe } from "@/lib/payments";
+import { logPaymentPaid, logPaymentExpired } from "@/lib/paymentLog";
 import { reviveSave, SaveData } from "@/game/engine";
 import { TIANTING_ITEM_ID, TIANTING_DONATION_USD } from "@/game/data/blackMarket";
 
@@ -14,7 +15,15 @@ export type FulfillResult =
   | { kind: "none" };
 
 // 以 Checkout Session id 搶佔並發放;呼叫前必須已確認該 Session 已付款
+// 5.6 版:同時把結果寫進付款紀錄(payment_log),供後臺統計付款成功率
 export async function fulfillPaidSession(token: string): Promise<FulfillResult> {
+  const result = await claimAndFulfill(token);
+  const fulfill = result.kind === "none" || result.status === "busy" ? null : result.status;
+  await logPaymentPaid(token, fulfill);
+  return result;
+}
+
+async function claimAndFulfill(token: string): Promise<FulfillResult> {
   const revivalClaim = await sql`
     UPDATE revival_requests SET status = 'processing', updated_at = now()
     WHERE token = ${token} AND status = 'pending'
@@ -53,6 +62,7 @@ export async function reconcileToken(token: string): Promise<void> {
   } else if (session.status === "expired") {
     await sql`UPDATE revival_requests SET status = 'expired', updated_at = now() WHERE token = ${token} AND status = 'pending'`;
     await sql`UPDATE item_purchase_requests SET status = 'expired', updated_at = now() WHERE token = ${token} AND status = 'pending'`;
+    await logPaymentExpired(token);
   }
 }
 
@@ -148,4 +158,15 @@ async function handleTianting(token: string, userId: number): Promise<"done"> {
     ON CONFLICT (token) DO NOTHING`;
   await sql`UPDATE item_purchase_requests SET status = 'done', updated_at = now() WHERE token = ${token}`;
   return "done";
+}
+
+// 後臺開啟付款紀錄時呼叫:建立超過 24 小時(Stripe Checkout 預設效期)仍是 pending 的紀錄,
+// 逐一向 Stripe 確認最終結果(已付款就順便補發,已失效就標記 expired),讓成功率不被懸而未決的紀錄稀釋
+export async function reconcileStalePayments(limit = 30) {
+  const rows = (await sql`
+    SELECT token FROM payment_log
+    WHERE status = 'pending' AND created_at < now() - interval '24 hours'
+    ORDER BY created_at LIMIT ${limit}`) as { token: string }[];
+  for (const r of rows) await reconcileToken(r.token);
+  return rows.length;
 }

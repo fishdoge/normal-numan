@@ -102,6 +102,9 @@ export default function AdminGearTable({ adminName, rows }: { adminName: string;
           <Link href="/admin/wishes" className="admin-button">
             祈願冊
           </Link>
+          <Link href="/admin/payments" className="admin-button">
+            付款紀錄
+          </Link>
           <Link href="/" className="admin-button">
             ← 回到遊戲
           </Link>

@@ -4,6 +4,7 @@ import { itemById } from "@/game/data/items";
 import { createCheckout, blackMarketItemOf, blackMarketCheckoutName } from "@/lib/payments";
 import { blackMarketProductId, TIANTING_PRODUCT_ID } from "@/lib/stripeCatalog";
 import { reconcileToken } from "@/lib/fulfillment";
+import { logCheckoutCreated } from "@/lib/paymentLog";
 import { TIANTING_ITEM_ID, TIANTING_DONATION_USD } from "@/game/data/blackMarket";
 import { blackMarketBlockReason, SaveData } from "@/game/engine";
 
@@ -48,6 +49,13 @@ export async function POST(req: NextRequest) {
   }
 
   await sql`INSERT INTO item_purchase_requests (token, user_id, item_id) VALUES (${checkout.id}, ${user.id}, ${itemId})`;
+  await logCheckoutCreated({
+    token: checkout.id,
+    userId: user.id,
+    kind: isTianting ? "tianting" : "item",
+    itemId,
+    amountUsd: bm.priceUsd,
+  });
 
   return NextResponse.json({
     ok: true,

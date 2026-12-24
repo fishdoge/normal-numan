@@ -50,6 +50,7 @@ import {
   XIAN_ITEM_COLOR,
   nameColorOf,
   formatHp,
+  STONE_UNITS,
 } from "@/game/types";
 import { useT } from "@/i18n/useT";
 import type { DictKey } from "@/i18n/dict";
@@ -1224,6 +1225,19 @@ interface Listing {
   seller_name: string;
 }
 
+// 交易行單價預覽:完整列出每一級面額(不像 formatStones 只取兩級),方便確認位數沒打錯
+function fullStones(n: number): string {
+  if (n <= 0) return "0 下品";
+  const parts: string[] = [];
+  let rest = n;
+  for (const [label, v] of STONE_UNITS) {
+    const q = Math.floor(rest / v);
+    if (q > 0) parts.push(`${q.toLocaleString()} ${label}`);
+    rest -= q * v;
+  }
+  return parts.join(" ");
+}
+
 function TradeTab() {
   const s = useGame((x) => x.save)!;
   const setSave = useGame((x) => x.setSave);
@@ -1234,7 +1248,10 @@ function TradeTab() {
   const [busy, setBusy] = useState(false);
   const [sellItem, setSellItem] = useState<string>("");
   const [sellQty, setSellQty] = useState(1);
-  const [sellPrice, setSellPrice] = useState(10);
+  // 5.6 版:單價可選面額輸入(下品/中品/上品/極品/仙元石),即時換算成高階靈石,避免下品位數太多打錯
+  const [priceQty, setPriceQty] = useState("10");
+  const [priceUnit, setPriceUnit] = useState(1);
+  const sellPrice = Math.round((Number(priceQty) || 0) * priceUnit);
   const [listFilter, setListFilter] = useState<DictKey | "filterAll">("filterAll");
 
   const refresh = async () => {
@@ -1465,16 +1482,40 @@ function TradeTab() {
             {t("tradeUnitPrice")}
             <input
               type="number"
-              min={1}
-              value={sellPrice}
-              onChange={(e) => setSellPrice(+e.target.value)}
-              className="w-36 ml-1 bg-smoke border border-faded/30 rounded-sm px-2 py-1 text-sm text-parchment"
+              min={0}
+              step="any"
+              inputMode="decimal"
+              value={priceQty}
+              onChange={(e) => setPriceQty(e.target.value)}
+              className="w-28 ml-1 bg-smoke border border-faded/30 rounded-sm px-2 py-1 text-sm text-parchment"
             />
+            <select
+              value={priceUnit}
+              onChange={(e) => setPriceUnit(Number(e.target.value))}
+              className="ml-1 bg-smoke border border-faded/30 rounded-sm px-1.5 py-1 text-sm text-parchment"
+            >
+              {[...STONE_UNITS].reverse().map(([label, v]) => (
+                <option key={label} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
-          <button className="btn" disabled={busy || !sellItem} onClick={list}>
+          <button className="btn" disabled={busy || !sellItem || sellPrice < 1} onClick={list}>
             {t("btnList")}
           </button>
         </div>
+        <p className="text-xs text-faded mt-1.5">
+          {t("tradeUnitPriceEq").replace("{price}", "")}
+          <span className="text-gold">{fullStones(sellPrice)}</span>
+          {sellQty > 1 && (
+            <>
+              {" · "}
+              {t("tradeTotalEq").replace("{total}", "")}
+              <span className="text-gold">{fullStones(sellPrice * sellQty)}</span>
+            </>
+          )}
+        </p>
       </div>
 
       <div className="divider">{t("onSaleTitle")}</div>

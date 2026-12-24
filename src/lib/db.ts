@@ -126,6 +126,43 @@ export function ensureSchema() {
         amount_usd INTEGER NOT NULL,
         created_at TIMESTAMPTZ DEFAULT now()
       )`;
+      // 5.6 版:付款紀錄(後臺付款成功率用)。每建立一筆 Stripe Checkout Session 記一列:
+      // status:pending(已建立、尚未付款)→ paid(Stripe 確認已付款)/ expired(逾時未付,Session 已失效);
+      // fulfill:付款後的發放結果 done / failed(failed = 已收款但發放失敗,需人工處理)
+      await sql`CREATE TABLE IF NOT EXISTS payment_log (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        kind TEXT NOT NULL,
+        item_id TEXT,
+        amount_usd INTEGER,
+        status TEXT NOT NULL DEFAULT 'pending',
+        fulfill TEXT,
+        created_at TIMESTAMPTZ DEFAULT now(),
+        paid_at TIMESTAMPTZ,
+        settled_at TIMESTAMPTZ
+      )`;
+      await sql`CREATE INDEX IF NOT EXISTS payment_log_created_idx ON payment_log (created_at DESC)`;
+      // 5.6 版以前的付款請求補進付款紀錄(只補一次,已存在的 token 略過)
+      await sql`
+        INSERT INTO payment_log (token, user_id, kind, item_id, status, fulfill, created_at, paid_at, settled_at)
+        SELECT token, user_id, 'revival', NULL,
+          CASE status WHEN 'done' THEN 'paid' WHEN 'failed' THEN 'paid' WHEN 'expired' THEN 'expired' ELSE 'pending' END,
+          CASE WHEN status IN ('done', 'failed') THEN status END,
+          created_at,
+          CASE WHEN status IN ('done', 'failed') THEN updated_at END,
+          CASE WHEN status IN ('done', 'failed', 'expired') THEN updated_at END
+        FROM revival_requests
+        ON CONFLICT (token) DO NOTHING`;
+      await sql`
+        INSERT INTO payment_log (token, user_id, kind, item_id, status, fulfill, created_at, paid_at, settled_at)
+        SELECT token, user_id, CASE WHEN item_id = '__tianting__' THEN 'tianting' ELSE 'item' END, item_id,
+          CASE status WHEN 'done' THEN 'paid' WHEN 'failed' THEN 'paid' WHEN 'expired' THEN 'expired' ELSE 'pending' END,
+          CASE WHEN status IN ('done', 'failed') THEN status END,
+          created_at,
+          CASE WHEN status IN ('done', 'failed') THEN updated_at END,
+          CASE WHEN status IN ('done', 'failed', 'expired') THEN updated_at END
+        FROM item_purchase_requests
+        ON CONFLICT (token) DO NOTHING`;
       // 通天閣(3.19 版新增):以短間隔輪詢做出「體感即時」的真仙 PvP,沒有常駐 WebSocket 連線
       // ——上線名單靠心跳時間戳判斷,對戰狀態存 pvp_matches.state,伺服器權威計算 15 秒回合倒數。
       await sql`CREATE TABLE IF NOT EXISTS pvp_presence (

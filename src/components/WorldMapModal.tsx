@@ -13,7 +13,7 @@ import {
   type ReactZoomPanPinchRef,
 } from "react-zoom-pan-pinch";
 import { Drawer } from "vaul";
-import { useGame, statsOf, currentZoneOf, travelOptionsOf, tollOf } from "@/game/store";
+import { useGame, statsOf, currentZoneOf, travelOptionsOf, tollOf, PIAOMIAO_FU } from "@/game/store";
 import { LOCATIONS, REGIONS } from "@/game/data/world";
 import { formatStones } from "@/game/types";
 import { itemById, isXuantianArtifact } from "@/game/data/items";
@@ -516,6 +516,7 @@ function ZoneInfo({ zone, ctx }: { zone: Zone; ctx: Ctx }) {
   const portal = sameTier && unlocked && !isHere ? portalPlan(opts, hereId, zone.id) : null;
   const toll = sameTier && unlocked && !isHere ? tollOf(s, zone.id) : 0;
   const hasXuantian = !!s.equippedWeapon && isXuantianArtifact(s.equippedWeapon);
+  const piaomiao = !visit ? (s.inventory[PIAOMIAO_FU] ?? 0) : 0;
   const riftLeft = hasXuantian ? (s.riftAt ?? 0) + RIFT_COOLDOWN_HOURS * HOUR - now : 0;
 
   // 下界:目的地在下界,且身在本界降靈臺(仙界往靈界不必經過降靈臺)
@@ -656,6 +657,16 @@ function ZoneInfo({ zone, ctx }: { zone: Zone; ctx: Ctx }) {
                   onClick={() => go("travel", { to: zone.id, mode: "portal" })}
                 >
                   {t("locPortal").replace("{fee}", formatStones(portal.fee))}
+                </button>
+              )}
+              {zone.tier === "xianjie" && piaomiao > 0 && (
+                <button
+                  className="btn w-full border-sky-300/60 text-sky-200"
+                  disabled={busy || inCombat || inDwelling || (!!travel && travel.kind !== "fly") || s.stones < toll}
+                  title={t("locPiaomiaoTip")}
+                  onClick={() => go("travel", { to: zone.id, mode: "piaomiao" })}
+                >
+                  {t("locPiaomiao").replace("{n}", String(piaomiao))}
                 </button>
               )}
               {hasXuantian && (

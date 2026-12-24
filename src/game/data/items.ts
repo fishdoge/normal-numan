@@ -1,4 +1,4 @@
-import { ItemDef } from "../types";
+import { Element, ItemDef } from "../types";
 import { XIAN_ITEMS } from "./xianExpansion";
 
 export const ITEMS: ItemDef[] = [
@@ -111,6 +111,7 @@ export const ITEMS: ItemDef[] = [
   { id: "xuantian_faguo", name: "玄天法果", kind: "special", desc: "玄天靈根所結的仙果,果肉內蘊一縷玄天清氣。", effect: "法力立即全滿,法力上限永久 +10%(終身限服一顆)", price: 0 },
   { id: "tianming_guo", name: "天命果", kind: "special", desc: "生於天命之地的奇果,可壯命火、厚血氣。", effect: "氣血立即全滿,氣血上限永久 +10%(最多服用 2 顆)", price: 0 },
   { id: "qitianpan", name: "祈天盤", kind: "special", desc: "上古祭司祈天所用的羅盤,能撥動一方天象。", effect: "將目前時段的天地靈氣改為自選屬性(僅對自己生效,時段輪轉後恢復)", price: 0 },
+  { id: "piaomiaofu", name: "飄渺符", kind: "special", desc: "黑市秘傳的空間符,符紋如雲似霧,一捏即碎,人已在萬里之外。", effect: "仙界限定:於輿圖選擇已開通的仙域,立即瞬移抵達(不必趕路;派系領地過路費照付)", price: 0, reqStage: 10 },
 
   // ── 丹藥 ──
   { id: "huanglongdan", name: "黃龍丹", kind: "pill", desc: "煉氣期修士常用的補氣丹藥。", price: 30, exp: 40 },
@@ -277,6 +278,20 @@ export const ITEMS: ItemDef[] = [
   { id: "diminfu", name: "地命符", kind: "mingqi", desc: "黑市秘傳的命符,符紋淺淡。", price: 0, dropOnly: true, breakBonus: 0.03, consumable: true },
   { id: "tianyunfu", name: "天運符", kind: "mingqi", desc: "黑市秘傳的命符,符紋流轉。", price: 0, dropOnly: true, breakBonus: 0.05, consumable: true },
   { id: "tianjifu", name: "天極符", kind: "mingqi", desc: "黑市秘傳的命符,符紋隱有天機。", price: 0, dropOnly: true, breakBonus: 0.08, consumable: true },
+
+  // ── 命器(5.6 版·五階命器):唯高階地域王與道祖掉落,掉落時隨機帶一種屬性(金木水火土無)與屬性傷害,
+  //    以 "基底id@屬性百分比"(如 "mq_dingyuan@火13")區分每一件,見下方 itemById 與 MINGQI_TIERS ──
+  { id: "mq_dingyuan", name: "定元命盤", kind: "mingqi", desc: "元嬰以上的地域王身死時,命格碎片凝成的命盤,盤上星紋暗合本命。", effect: "突破成功率 +4%,並帶一種屬性傷害(12%~14%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.04, reqStage: 4 },
+  { id: "mq_jinxian", name: "金仙命璽", kind: "mingqi", desc: "太上金仙一縷命火所鑄的玉璽,蓋印之處天命自顯。", effect: "突破成功率 +5%,並帶一種屬性傷害(14%~16%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.05, reqStage: 4 },
+  { id: "mq_honghuang", name: "洪荒命鼎", kind: "mingqi", desc: "洪荒諸王氣運熔鑄的小鼎,鼎腹烙著上古凶獸的命紋。", effect: "突破成功率 +6%,並帶一種屬性傷害(16%~18%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.06, reqStage: 4 },
+  { id: "mq_taixu", name: "太虛命鏡", kind: "mingqi", desc: "照見前世今生的命鏡,只在仙界至強之主身死時碎落人間。", effect: "突破成功率 +8%,並帶一種屬性傷害(18%~20%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.08, reqStage: 4 },
+  { id: "mq_daozu", name: "道祖命輪", kind: "mingqi", desc: "道祖以自身大道刻成的命輪,一轉一世,萬中無一得見。", effect: "突破成功率 +12%,並帶一種屬性傷害(21%~23%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.12, reqStage: 4 },
+
+  // ── 5.6 版靈寵:四處仙域的區域菁英低機率掉落,以屬性傷害為主 ──
+  { id: "pet_bingpo_qilin", name: "冰魄雪麒", kind: "pet", element: "水", desc: "北寒萬載玄冰孕出的雪麒麟,呵氣成霜。", effect: "水屬性傷害 +16%", price: 0, elemDmg: { 水: 0.16 }, stoneMult: 1.1, atkBonus: 12000, defBonus: 6000, speedBonus: 100, reqStage: 10, dropOnly: true },
+  { id: "pet_jinwu_chu", name: "金烏幼雛", kind: "pet", element: "火", desc: "三足金烏遺下的幼雛,羽翼間跳動著太陽真火。", effect: "火屬性傷害 +18%", price: 0, elemDmg: { 火: 0.18 }, stoneMult: 1.1, atkBonus: 20000, defBonus: 8000, speedBonus: 150, reqStage: 10, dropOnly: true },
+  { id: "pet_qiongqi_you", name: "窮奇幼獸", kind: "pet", element: "金", desc: "洪荒獸王窮奇的幼崽,雙翼如刃,凶性未馴。", effect: "金屬性傷害 +20%", price: 0, elemDmg: { 金: 0.2 }, stoneMult: 1.1, atkBonus: 40000, defBonus: 15000, speedBonus: 200, reqStage: 10, dropOnly: true },
+  { id: "pet_yaochi_qingluan", name: "瑤池青鸞", kind: "pet", element: "木", desc: "瑤池道祖座下的青鸞,一聲清鳴,萬木回春。", effect: "木屬性傷害 +23%", price: 0, elemDmg: { 木: 0.23 }, stoneMult: 1.1, atkBonus: 80000, defBonus: 30000, speedBonus: 300, reqStage: 11, dropOnly: true },
 
   // ── 真仙丹(渡劫飛昇必備,唯太古龍祖、九龍獄墮落真仙馬良掉落;嘗試突破時無論成敗皆消耗) ──
   { id: "zhenxiandan", name: "真仙丹", kind: "special", desc: "太古龍祖精血凝成的無上奇丹。", effect: "渡劫期飛昇必備;服下引來天劫神靈試煉,勝則飛昇機率翻倍、敗則減半,無論成敗皆會耗盡。真仙前期→中期(65%)、中期→後期(40%)亦以此丹突破,無論成敗皆會耗盡", price: 0 },
@@ -521,8 +536,18 @@ export function itemById(id: string): ItemDef {
   const at = id.indexOf("@");
   if (at === -1) return ITEMS.find((i) => i.id === id)!;
   const baseId = id.slice(0, at);
-  const quality = Number(id.slice(at + 1));
   const base = ITEMS.find((i) => i.id === baseId)!;
+  const variant = parseMingqiVariant(id);
+  if (variant && base) {
+    return {
+      ...base,
+      id,
+      element: variant.el,
+      name: `${base.name}〔${variant.el}·${variant.pct}%〕`,
+      elemDmg: { [variant.el]: variant.pct / 100 },
+    };
+  }
+  const quality = Number(id.slice(at + 1));
   const scale = (v: number | undefined) =>
     v === undefined ? undefined : Math.max(1, Math.round((v * quality) / 100));
   const pct = quality - 100;
@@ -544,4 +569,35 @@ export function itemDefByDisplayName(name: string): ItemDef | undefined {
   const stripped = name.replace(/\([+-]?\d+%\)$/, "");
   if (stripped === name) return undefined;
   return ITEMS.find((i) => i.name === stripped);
+}
+
+// ═══ 5.6 版:五階命器 ═══
+// 階數越高突破加成與屬性傷害越高;掉落時從六種屬性(金木水火土無)隨機挑一種,屬性傷害在該階區間內隨機。
+// 「無」屬性命器加成的是無屬性符寶(法術攻擊、元磁神光等;法器攻擊依法器屬性而定)。
+export const MINGQI_ELEMENTS: Element[] = ["金", "木", "水", "火", "土", "無"];
+export const MINGQI_TIERS: { id: string; tier: number; pct: [number, number] }[] = [
+  { id: "mq_dingyuan", tier: 1, pct: [12, 14] },
+  { id: "mq_jinxian", tier: 2, pct: [14, 16] },
+  { id: "mq_honghuang", tier: 3, pct: [16, 18] },
+  { id: "mq_taixu", tier: 4, pct: [18, 20] },
+  { id: "mq_daozu", tier: 5, pct: [21, 23] },
+];
+const MINGQI_VARIANT_RE = /^([金木水火土無])(\d{1,2})$/;
+export function parseMingqiVariant(id: string): { baseId: string; el: Element; pct: number } | null {
+  const at = id.indexOf("@");
+  if (at === -1) return null;
+  const baseId = id.slice(0, at);
+  const tier = MINGQI_TIERS.find((t) => t.id === baseId);
+  const m = MINGQI_VARIANT_RE.exec(id.slice(at + 1));
+  if (!tier || !m) return null;
+  const pct = Number(m[2]);
+  if (pct < tier.pct[0] || pct > tier.pct[1]) return null;
+  return { baseId, el: m[1] as Element, pct };
+}
+// 擲出一件命器:tier 1~5,回傳帶屬性後綴的 id
+export function rollMingqiId(tier: number, rnd: () => number = Math.random): string {
+  const t = MINGQI_TIERS.find((x) => x.tier === tier)!;
+  const el = MINGQI_ELEMENTS[Math.floor(rnd() * MINGQI_ELEMENTS.length)];
+  const pct = t.pct[0] + Math.floor(rnd() * (t.pct[1] - t.pct[0] + 1));
+  return `${t.id}@${el}${pct}`;
 }

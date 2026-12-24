@@ -6,6 +6,7 @@ import { create } from "zustand";
 import type { SaveData, Modal, DamageEvent } from "./engine";
 import { DICT, type Language } from "@/i18n/dict";
 import {
+  PIAOMIAO_FU,
   statsOf,
   maxLifeOf,
   learnYears,
@@ -49,6 +50,7 @@ import {
 
 export type { SaveData, Modal, DamageEvent };
 export {
+  PIAOMIAO_FU,
   statsOf,
   maxLifeOf,
   learnYears,

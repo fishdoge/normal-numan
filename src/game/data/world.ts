@@ -711,3 +711,50 @@ for (const m of MONSTERS) {
   const chance = m.id.startsWith("daozu_") ? 0.5 : m.isLord || m.elite || m.id.startsWith("guard_") ? 0.12 : 0.01;
   m.drops.push({ id: pill, chance });
 }
+
+// ═══ 5.6 版:五階命器掉落表(唯高階地域王與道祖,機率極低;屬性於掉落時隨機,見 items.ts 的 rollMingqiId) ═══
+// 一階 +4%:元嬰~渡劫的地域王,以及北寒、茶水兩位初入仙界的地域王
+// 二階 +5%:太上金仙(雲遊時萬中無一得見,機率較高)、金源仙帝、廣寒仙子、鯤鵬殘魂
+// 三階 +6%:蠻荒四大地域王、冥翎天魔古龍、輪迴守門者諦聽
+// 四階 +8%:灰皇、鏡淵空主,以及各道祖(兼掉)
+// 五階 +12%:唯道祖(含時間道祖古或今)
+export interface MingqiDrop {
+  tier: number;
+  chance: number;
+}
+const MINGQI_T1 = ["lord_luanxinghai", "lord_dajin", "lord_lingjie", "duoluo_zhenxian_maliang", "lh_lord_xuanji", "lord_beihan", "lord_chashui"];
+const MINGQI_T2 = ["lord_jinyuan", "boss_guanghan", "boss_kunpeng"];
+const MINGQI_T3 = ["lord_tianhu", "lord_zhenlong", "lord_baxia", "lord_pixiu", "zm_mingling_gulong", "lord_lunhui"];
+const MINGQI_T4 = ["lord_huixian", "lord_jiling"];
+const MINGQI_DAOZU = ["lord_zhongtu", "daozu_panyue", "daozu_moluo", "daozu_guixu", "daozu_wangsheng"];
+export const MINGQI_DROPS: Record<string, MingqiDrop[]> = {
+  ...Object.fromEntries(MINGQI_T1.map((id) => [id, [{ tier: 1, chance: 0.0025 }]])),
+  jinxian: [{ tier: 2, chance: 0.015 }],
+  ...Object.fromEntries(MINGQI_T2.map((id) => [id, [{ tier: 2, chance: 0.0022 }]])),
+  ...Object.fromEntries(MINGQI_T3.map((id) => [id, [{ tier: 3, chance: 0.002 }]])),
+  ...Object.fromEntries(MINGQI_T4.map((id) => [id, [{ tier: 4, chance: 0.0015 }]])),
+  ...Object.fromEntries(
+    MINGQI_DAOZU.map((id) => [
+      id,
+      [
+        { tier: 4, chance: 0.002 },
+        { tier: 5, chance: 0.0008 },
+      ],
+    ]),
+  ),
+};
+export const mingqiDropsOf = (monsterId: string): MingqiDrop[] => MINGQI_DROPS[monsterId] ?? [];
+
+// ═══ 5.6 版:四隻屬性靈寵,唯所屬仙域的區域菁英低機率掉落(派系巡守不掉) ═══
+export const ELITE_PET_DROPS: Record<string, string> = {
+  beihan: "pet_bingpo_qilin",
+  jinyuan: "pet_jinwu_chu",
+  manhuang: "pet_qiongqi_you",
+  zhongtu: "pet_yaochi_qingluan",
+};
+export const ELITE_PET_CHANCE = 0.015;
+for (const m of MONSTERS) {
+  if (!m.elite || m.id.startsWith("guard_")) continue;
+  const pet = ELITE_PET_DROPS[XIAN_ZONE_OF_MONSTER.get(m.id) ?? ""];
+  if (pet && !m.drops.some((d) => d.id === pet)) m.drops.push({ id: pet, chance: ELITE_PET_CHANCE });
+}

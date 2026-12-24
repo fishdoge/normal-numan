@@ -430,6 +430,9 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
           <Link href="/admin/gear" className="admin-button">
             裝備總表
           </Link>
+          <Link href="/admin/payments" className="admin-button">
+            付款紀錄
+          </Link>
           <Link href="/admin/wishes" className="admin-button">
             祈願冊
           </Link>

@@ -58,6 +58,9 @@ export default async function AdminWishesPage() {
           <Link href="/admin/gear" className="admin-button">
             裝備總表
           </Link>
+          <Link href="/admin/payments" className="admin-button">
+            付款紀錄
+          </Link>
           <Link href="/" className="admin-button">
             ← 回到遊戲
           </Link>

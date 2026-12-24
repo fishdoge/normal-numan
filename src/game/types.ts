@@ -231,6 +231,9 @@ export interface ItemDef {
   stoneMult?: number;
   // 命器專屬:突破成功率加成(0.05 = +5%),不分境界皆生效
   breakBonus?: number;
+  // 屬性傷害加成(5.6 版:命器 / 靈寵):打出該屬性的符寶時傷害 +X(0.15 = +15%);
+  // 多屬性符寶取加成最高的屬性,與滕符陣的屬性加成相加後一併套用
+  elemDmg?: Partial<Record<Element, number>>;
   // 裝備 / 道具境界需求(stage);超過大乘(8)者僅能由妖獸掉落,坊市與煉器不得取得
   reqStage?: number;
   // 僅能由妖獸掉落(不可購買 / 一般煉器)

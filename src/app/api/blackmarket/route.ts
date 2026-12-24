@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { itemById } from "@/game/data/items";
 import { createCheckout, blackMarketItemOf, blackMarketCheckoutName } from "@/lib/payments";
+import { blackMarketProductId } from "@/lib/stripeCatalog";
 import { blackMarketBlockReason, SaveData } from "@/game/engine";
 
 export const runtime = "nodejs";
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
   let checkout;
   try {
     checkout = await createCheckout({
+      productId: blackMarketProductId(itemId),
       name: blackMarketCheckoutName(itemId),
       description: itemById(itemId)?.effect ?? itemById(itemId)?.desc,
       priceUsd: bm.priceUsd,

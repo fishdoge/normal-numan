@@ -90,12 +90,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, save: null });
   }
 
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await runAction(user.id, type, payload);
+    if (res) return res;
+  }
+  const [cur] = (await sql`SELECT data FROM saves WHERE user_id = ${user.id}`) as { data: SaveData }[];
+  return NextResponse.json(
+    { ok: false, error: "存檔剛被其他操作更新,請再試一次。", save: cur?.data ?? null },
+    { status: 409 },
+  );
+}
+
+// 讀檔 → 引擎運算 → 寫回;寫回時存檔已被其他請求改過則回傳 null,由呼叫端重試
+async function runAction(userId: number, type: string, payload: unknown) {
   const rows =
-    await sql`SELECT data, last_life_at, last_energy_at, dwelling_since FROM saves WHERE user_id = ${user.id}`;
+    await sql`SELECT data, md5(data::text) AS h, last_life_at, last_energy_at, dwelling_since FROM saves WHERE user_id = ${userId}`;
   if (!rows.length) return NextResponse.json({ error: "尚未開始遊戲" }, { status: 400 });
 
   const row = rows[0] as {
     data: SaveData;
+    h: string;
     last_life_at: string;
     last_energy_at: string;
     dwelling_since: string | null;
@@ -147,25 +161,30 @@ export async function POST(req: NextRequest) {
   let leftDwelling = false;
   if (save.dwellingSlot != null && !save.dead && isEnergyFull(save)) {
     await settleAndLeave(save, null);
-    await releaseDwellingOf(user.id);
     leftDwelling = true;
   }
 
   // 宗門傷害加成:僅在實際造成傷害的行動時查詢,避免每次操作都打宗門聚合查詢
-  const finalPayload: Record<string, unknown> = { ...(payload ?? {}) };
+  const finalPayload: Record<string, unknown> = { ...((payload as Record<string, unknown> | null) ?? {}) };
   if ((type === "cast" || type === "castBatch") && save.sectId) {
     finalPayload.sectDamageMult = await sectDamageMultOf(save.sectId);
   }
 
   const result = applyAction(save, type, finalPayload);
 
-  await sql`
+  // 樂觀鎖:讀檔之後若有其他請求改過存檔(Stripe 付款入帳、交易行、宗門、另一個分頁的行動……),
+  // md5 會對不上、這次不寫入,由外層重讀重算,避免整份寫回把別人剛寫進去的變更蓋掉
+  const written = await sql`
     UPDATE saves SET data = ${JSON.stringify(result.save)}::jsonb, updated_at = now(),
       last_life_at = last_life_at + make_interval(hours => ${hours}),
       last_energy_at = last_energy_at + make_interval(mins => ${energyMinutesConsumed}),
       dwelling_since = CASE WHEN ${leftDwelling}::boolean THEN NULL WHEN dwelling_since IS NOT NULL
         THEN dwelling_since + make_interval(hours => ${dwellingHours}) ELSE dwelling_since END
-    WHERE user_id = ${user.id}`;
+    WHERE user_id = ${userId} AND md5(data::text) = ${row.h}
+    RETURNING user_id`;
+  if (!written.length) return null;
+  // 確定寫入後才釋出宗門仙境位置,避免存檔沒寫成功卻已讓出位置
+  if (leftDwelling) await releaseDwellingOf(userId);
 
   return NextResponse.json({
     ok: !result.error,

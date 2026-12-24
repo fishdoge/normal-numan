@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { SaveData } from "@/game/engine";
 import { createCheckout, REVIVAL_CHECKOUT_NAME, REVIVAL_PRICE_USD } from "@/lib/payments";
+import { REVIVAL_PRODUCT_ID } from "@/lib/stripeCatalog";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
   let checkout;
   try {
     checkout = await createCheckout({
+      productId: REVIVAL_PRODUCT_ID,
       name: REVIVAL_CHECKOUT_NAME,
       priceUsd: REVIVAL_PRICE_USD,
       userId: user.id,

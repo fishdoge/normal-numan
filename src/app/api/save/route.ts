@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   const revivalUsed = !!(userRows[0] as { revival_used: boolean } | undefined)?.revival_used;
 
   const rows =
-    await sql`SELECT data, last_life_at, last_energy_at, dwelling_since FROM saves WHERE user_id = ${user.id}`;
+    await sql`SELECT data, md5(data::text) AS h, last_life_at, last_energy_at, dwelling_since FROM saves WHERE user_id = ${user.id}`;
   if (!rows.length)
     return NextResponse.json({
       ok: true,
@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
 
   const row = rows[0] as {
     data: SaveData;
+    h: string;
     last_life_at: string;
     last_energy_at: string;
     dwelling_since: string | null;
@@ -85,19 +86,35 @@ export async function GET(req: NextRequest) {
   let leftDwelling = false;
   if (save?.dwellingSlot != null && save.started && !save.dead && isEnergyFull(save)) {
     await settleAndLeave(save, row.dwelling_since);
-    await releaseDwellingOf(user.id);
     leftDwelling = true;
   }
 
   if ((hours > 0 || energyPoints > 0 || migrated || leftDwelling) && save && !save.dead) {
     ageGained = hours;
     if (hours > 0) applyRealTimeAging(save, hours);
-    await sql`
+    const written = await sql`
       UPDATE saves SET data = ${JSON.stringify(save)}::jsonb,
         last_life_at = last_life_at + make_interval(hours => ${hours}),
         last_energy_at = last_energy_at + make_interval(mins => ${energyMinutesConsumed}),
         dwelling_since = CASE WHEN ${leftDwelling}::boolean THEN NULL ELSE dwelling_since END
-      WHERE user_id = ${user.id}`;
+      WHERE user_id = ${user.id} AND md5(data::text) = ${row.h}
+      RETURNING user_id`;
+    if (written.length) {
+      if (leftDwelling) await releaseDwellingOf(user.id);
+    } else {
+      // 讀檔後存檔剛被其他請求(Stripe 入帳、行動……)改過:不覆蓋,直接回傳資料庫裡最新的版本,
+      // 離線壽元 / 精力依時間戳計算,下次讀檔或行動時會再結算,不會遺失
+      const [fresh] = (await sql`SELECT data FROM saves WHERE user_id = ${user.id}`) as { data: SaveData }[];
+      return NextResponse.json({
+        ok: true,
+        save: fresh?.data ?? save,
+        name: user.name,
+        isAdmin: user.is_admin,
+        revivalUsed,
+        lifeGained: 0,
+        credited: credited.length > 0,
+      });
+    }
   }
 
   return NextResponse.json({

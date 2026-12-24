@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   useGame,
   statsOf,
@@ -1012,23 +1012,16 @@ function CraftTab() {
 // 黑市:玄命果 / 倍力丹 / 玄天法果 / 天命果 / 祈天盤,皆以 USD 透過 Stripe(信用卡 / Link)購買,買到即直接加入儲物袋
 function BlackMarketSection() {
   const s = useGame((x) => x.save)!;
-  const setSave = useGame((x) => x.setSave);
-  const setPurchaseResult = useGame((x) => x.setPurchaseResult);
   const lang = useGame((x) => x.language);
   const t = useT();
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [err, setErr] = useState("");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(
-    () => () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    },
-    [],
-  );
-
+  // 同一頁跳轉到 Stripe(不用 window.open:await 之後開新視窗會被 iOS Safari 擋掉)。
+  // 付款完成後 Stripe 帶 ?purchased=1&checkout_id=... 回到首頁,由 useCheckoutReturn 輪詢並顯示結果。
   const buy = async (itemId: string) => {
     setErr("");
+    setBuyingId(itemId);
     try {
       const res = await fetch("/api/blackmarket", {
         method: "POST",
@@ -1036,41 +1029,15 @@ function BlackMarketSection() {
         body: JSON.stringify({ itemId }),
       });
       const j = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !j.url) {
         setErr(j.error ?? t("buyFailGeneric"));
+        setBuyingId(null);
         return;
       }
-      window.open(j.url, "_blank", "noopener");
-      setBuyingId(itemId);
-      pollRef.current = setInterval(async () => {
-        try {
-          const r = await (await fetch(`/api/blackmarket?token=${j.token}`)).json();
-          if (r.status === "done") {
-            if (pollRef.current) clearInterval(pollRef.current);
-            const saveRes = await (await fetch("/api/save")).json();
-            if (saveRes.save) setSave(saveRes.save);
-            setBuyingId(null);
-            setPurchaseResult({
-              success: true,
-              title: t("purchaseSuccessTitle"),
-              lines: [t("blackMarketDelivered").replace("{item}", itemDisplayName(itemById(itemId), lang))],
-            });
-          } else if (r.status === "failed") {
-            if (pollRef.current) clearInterval(pollRef.current);
-            setErr(t("purchaseFailErr"));
-            setBuyingId(null);
-            setPurchaseResult({
-              success: false,
-              title: t("purchaseFailTitle"),
-              lines: [t("purchaseFailLine")],
-            });
-          }
-        } catch {
-          /* 靜默重試 */
-        }
-      }, 3000);
+      window.location.href = j.url;
     } catch {
       setErr(t("netErr"));
+      setBuyingId(null);
     }
   };
 

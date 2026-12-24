@@ -24,6 +24,7 @@ import { renderLootLine } from "./ColoredText";
 import { useT } from "@/i18n/useT";
 import { realmDisplayName } from "@/i18n/realmText";
 import AuthGate from "./AuthGate";
+import { useCheckoutReturn } from "./useCheckoutReturn";
 import CharCreate from "./CharCreate";
 import ActionTabs from "./ActionTabs";
 import ExploreStrip from "./ExploreStrip";
@@ -78,63 +79,28 @@ function ChangelogModal({ onClose }: { onClose: () => void }) {
 
 // 向仙班祈禱 · 六道輪迴盤:死亡畫面上的付費復活流程(終身限一次)
 function PrayForRevival() {
-  const setSave = useGame((x) => x.setSave);
   const revivalUsed = useGame((x) => x.revivalUsed);
-  const setRevivalUsed = useGame((x) => x.setRevivalUsed);
-  const setPurchaseResult = useGame((x) => x.setPurchaseResult);
   const t = useT();
   const [praying, setPraying] = useState(false);
   const [err, setErr] = useState("");
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(
-    () => () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    },
-    [],
-  );
-
+  // 同一頁跳轉到 Stripe(不用 window.open:await 之後開新視窗會被 iOS Safari 視為非使用者觸發而擋掉)。
+  // 付款完成後 Stripe 會帶 ?revived=1&checkout_id=... 回到首頁,由 useCheckoutReturn 輪詢結果。
   const startPray = async () => {
     setErr("");
+    setPraying(true);
     try {
       const res = await fetch("/api/revive", { method: "POST" });
       const j = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !j.url) {
         setErr(j.error ?? t("prayFailGeneric"));
+        setPraying(false);
         return;
       }
-      window.open(j.url, "_blank", "noopener");
-      setPraying(true);
-      pollRef.current = setInterval(async () => {
-        try {
-          const r = await (await fetch(`/api/revive?token=${j.token}`)).json();
-          if (r.status === "done") {
-            if (pollRef.current) clearInterval(pollRef.current);
-            const saveRes = await (await fetch("/api/save")).json();
-            if (saveRes.save) setSave(saveRes.save);
-            setRevivalUsed(true);
-            setPraying(false);
-            setPurchaseResult({
-              success: true,
-              title: t("revivalDoneTitle"),
-              lines: [t("revivalDoneLine1"), t("revivalDoneLine2")],
-            });
-          } else if (r.status === "failed") {
-            if (pollRef.current) clearInterval(pollRef.current);
-            setErr(t("revivalFailErr"));
-            setPraying(false);
-            setPurchaseResult({
-              success: false,
-              title: t("revivalFailTitle"),
-              lines: [t("revivalFailLine")],
-            });
-          }
-        } catch {
-          /* 靜默重試 */
-        }
-      }, 3000);
+      window.location.href = j.url;
     } catch {
       setErr(t("netErr"));
+      setPraying(false);
     }
   };
 
@@ -156,7 +122,7 @@ function PrayForRevival() {
           </span>
         </button>
       ) : (
-        <p className="text-sm text-fuchsia-300 animate-pulse">{t("revivalPraying")}</p>
+        <p className="text-sm text-fuchsia-300 animate-pulse">{t("checkoutRedirecting")}</p>
       )}
       {err && <p className="text-xs text-vermillion mt-2">{err}</p>}
     </div>
@@ -527,6 +493,8 @@ export default function Game() {
     loadSave();
   }, [loadSave]);
 
+  const checkoutConfirming = useCheckoutReturn(auth === "authed", loadSave);
+
   if (auth === "checking") {
     return (
       <main className="flex items-center justify-center min-h-screen">
@@ -539,7 +507,20 @@ export default function Game() {
 
   if (!save || !save.started) return <CharCreate name={userName} />;
 
-  if (save.dead) return <DeathScreen />;
+  const checkoutBanner = checkoutConfirming && (
+    <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-sm border border-fuchsia-400/60 bg-black/80 text-sm text-fuchsia-300 animate-pulse">
+      {t("checkoutConfirming")}
+    </div>
+  );
+
+  if (save.dead)
+    return (
+      <>
+        {checkoutBanner}
+        <DeathScreen />
+        {purchaseResult && <ResultModal modal={purchaseResult} onClose={closePurchaseResult} />}
+      </>
+    );
 
   if (mainView === "sect" && !save.combat) return <SectPage />;
   if (mainView === "tongtian" && !save.combat) return <TongtianPage />;
@@ -552,6 +533,7 @@ export default function Game() {
     <main
       className={`${save.combat ? "combat-screen" : "max-w-[1600px] mx-auto px-4 lg:px-8 pb-8 relative"} ${isXian ? "xian-aura" : ""} ${isAshen ? "ashen-immortal" : ""}`}
     >
+      {checkoutBanner}
       {celebration && (
         <BreakthroughCelebration
           key={celebration.id}

@@ -553,6 +553,10 @@ export const DICT = {
     revivalPrayBtn: "向仙班祈禱 · 六道輪迴盤復活",
     revivalPrayPrice: "{n} 美利堅靈石(終身限用一次)",
     revivalPraying: "輪迴道祖正推演天機……付款完成後將自動接引你死而復生,請勿關閉此頁。",
+    checkoutRedirecting: "正在前往付款頁……",
+    checkoutConfirming: "付款確認中,請稍候……",
+    checkoutSlowTitle: "付 款 確 認 中",
+    checkoutSlowLine: "尚未收到付款確認。若你已完成付款,道具或復活會在確認後自動入帳,稍後重新整理即可,請勿重複付款。",
     btnAcknowledge: "知 曉",
     breakNeedExp: "需修為 {n}",
     breakNeedZhenxian: "渡劫飛昇需先集得【真仙丹】(唯太古龍祖掉落)",
@@ -1286,6 +1290,11 @@ export const DICT = {
     revivalPrayPrice: "{n} American Spirit Stones (one-time use)",
     revivalPraying:
       "The Reincarnation Ancestor is divining fate… once payment completes you'll be revived automatically. Do not close this page.",
+    checkoutRedirecting: "Redirecting to payment…",
+    checkoutConfirming: "Confirming payment, please wait…",
+    checkoutSlowTitle: "Confirming Payment",
+    checkoutSlowLine:
+      "Payment confirmation hasn't arrived yet. If you completed payment, your item or revival will be applied automatically once confirmed — refresh later, and please don't pay twice.",
     btnAcknowledge: "Understood",
     breakNeedExp: "Needs {n} exp",
     breakNeedZhenxian:

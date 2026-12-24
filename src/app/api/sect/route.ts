@@ -44,20 +44,25 @@ async function loadTier(sectId: string) {
 
 // 結算停泊中位置自上次結算以來累積的修為(供離開/轉換仙境位置前呼叫,避免中間這段時間的修為憑空消失)
 async function settleDwelling(userId: number) {
-  const rows = await sql`SELECT data, dwelling_since FROM saves WHERE user_id = ${userId}`;
-  const row = rows[0] as { data: SaveData; dwelling_since: string | null } | undefined;
-  if (!row || row.data.dwellingSlot == null || !row.data.sectId || !row.dwelling_since) return;
-  const hours = Math.max(
-    0,
-    Math.floor((Date.now() - new Date(row.dwelling_since).getTime()) / 3600000),
-  );
-  if (hours <= 0) return;
-  const lvlRows = await sql`
-    SELECT level FROM sect_dwelling WHERE sect_id = ${row.data.sectId} AND slot_idx = ${row.data.dwellingSlot}`;
-  const level = (lvlRows[0] as { level: number } | undefined)?.level ?? 1;
-  applyDwellingExp(row.data, hours, level);
-  await sql`UPDATE saves SET data = ${JSON.stringify(row.data)}::jsonb, dwelling_since = now(), updated_at = now()
-    WHERE user_id = ${userId}`;
+  // 以 md5(data::text) 做樂觀鎖,存檔若在結算途中被其他請求改過就重讀再算,避免整份寫回蓋掉別人的變更
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rows = await sql`SELECT data, md5(data::text) AS h, dwelling_since FROM saves WHERE user_id = ${userId}`;
+    const row = rows[0] as { data: SaveData; h: string; dwelling_since: string | null } | undefined;
+    if (!row || row.data.dwellingSlot == null || !row.data.sectId || !row.dwelling_since) return;
+    const hours = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(row.dwelling_since).getTime()) / 3600000),
+    );
+    if (hours <= 0) return;
+    const lvlRows = await sql`
+      SELECT level FROM sect_dwelling WHERE sect_id = ${row.data.sectId} AND slot_idx = ${row.data.dwellingSlot}`;
+    const level = (lvlRows[0] as { level: number } | undefined)?.level ?? 1;
+    applyDwellingExp(row.data, hours, level);
+    const written = await sql`UPDATE saves SET data = ${JSON.stringify(row.data)}::jsonb, dwelling_since = now(), updated_at = now()
+      WHERE user_id = ${userId} AND md5(data::text) = ${row.h}
+      RETURNING user_id`;
+    if (written.length) return;
+  }
 }
 
 // 確保本宗門依目前等級應開放的仙境位置皆已建立(缺的補齊,level 1、無人停泊)

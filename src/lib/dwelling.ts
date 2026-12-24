@@ -39,17 +39,17 @@ export async function releaseDwellingOf(userId: number) {
 }
 
 // 掃過本宗門所有停泊中的同門,精力(含尚未入帳的回復)已滿者自動離開。
-// 以 updated_at::text 做樂觀鎖:若掃描期間對方剛好在操作、存檔已被改過,就略過這次,下次再掃。
+// 以 md5(data::text) 做樂觀鎖(只改單一欄位的原子寫入不會動 updated_at,比對內容才可靠):若掃描期間對方剛好在操作、存檔已被改過,就略過這次,下次再掃。
 export async function sweepFullEnergyDwellers(sectId: string, tier: number) {
   const rows = (await sql`
-    SELECT s.user_id, s.data, s.last_energy_at, s.dwelling_since, s.updated_at::text AS updated_text
+    SELECT s.user_id, s.data, s.last_energy_at, s.dwelling_since, md5(s.data::text) AS h
     FROM sect_dwelling d JOIN saves s ON s.user_id = d.occupant_user_id
     WHERE d.sect_id = ${sectId}`) as {
     user_id: number;
     data: SaveData;
     last_energy_at: string;
     dwelling_since: string | null;
-    updated_text: string;
+    h: string;
   }[];
   for (const r of rows) {
     const save = r.data;
@@ -62,7 +62,7 @@ export async function sweepFullEnergyDwellers(sectId: string, tier: number) {
       UPDATE saves SET data = ${JSON.stringify(save)}::jsonb, updated_at = now(),
         last_energy_at = last_energy_at + make_interval(mins => ${minutesConsumed}),
         dwelling_since = NULL
-      WHERE user_id = ${r.user_id} AND updated_at::text = ${r.updated_text}
+      WHERE user_id = ${r.user_id} AND md5(data::text) = ${r.h}
       RETURNING user_id`;
     if (done.length) await releaseDwellingOf(r.user_id);
   }

@@ -3,7 +3,7 @@ import { COUNTERS, Element, Monster, ItemDef, Location, Recipe, Technique, forma
 import { REALMS, REALM_BREAK_PILL, LEGACY_XIAN_REALM_IDS, LEGACY_XIAN_REALM_BASE, REALM_SCHEMA } from "./data/realms";
 import { SECTS } from "./data/sects";
 import { techById } from "./data/techniques";
-import { itemById, ITEMS, XUANTIAN_ARTIFACT_IDS, RETIRED_ITEMS, isXuantianArtifact, rollMingqiId } from "./data/items";
+import { itemById, ITEMS, XUANTIAN_ARTIFACT_IDS, RETIRED_ITEMS, isXuantianArtifact, rollMingqiId, LIUDAO_ZHUO, LIUDAO_DMG_PCT } from "./data/items";
 import { LOCATIONS, MONSTERS, RECIPES, REGIONS, ELITE_SPAWNS, ELITE_SPAWN_CHANCE, mingqiDropsOf } from "./data/world";
 import { MISSIONS } from "./data/missions";
 import { weatherFor, weatherSlotOf, playerWeatherMult, elementWeatherMult, WEATHER_KINDS, WEATHER_INFO, WeatherKind, WeatherPick } from "./data/weather";
@@ -115,6 +115,7 @@ export interface CombatState {
   factionGuard?: boolean; // 5.4 版:敵對派系領地的巡守截殺,擊殺得功勳
   // 5.4 版道祖特技(見 DAOZU_* 常數):已用掉的復活次數、本回合血條凍結、本回合封法
   revivesUsed?: number;
+  liudaoRevived?: boolean; // 5.6 版:六道轉輪鐲本場已觸發過半血復活
   timeFrozen?: boolean;
   spellSealed?: boolean;
   zhenmoGate?: boolean; // 真魔之門守關戰(5.0 版):擊敗冥翎天魔古龍才開啟真魔界,落敗不消耗真魔門令
@@ -503,6 +504,10 @@ export function statsOf(s: SaveData) {
   const speed = realm.atk + Math.floor(sumSpeed) + realm.stage * 5 + (s.boonSpeed ?? 0);
   const stoneMult = pet?.stoneMult ?? 1;
   const breakBonus = ming?.breakBonus ?? 0;
+  // 5.6 版六道轉輪鐲:符寶傷害加成、受傷減免、戰敗復活機率
+  const dmgMult = 1 + gear.reduce((a, g) => a + (g?.dmgPct ?? 0), 0);
+  const dmgTakenMult = Math.max(0, 1 - gear.reduce((a, g) => a + (g?.dmgTakenReduce ?? 0), 0));
+  const reviveChance = Math.max(0, ...gear.map((g) => g?.reviveChance ?? 0));
   // 5.6 版:裝備帶來的屬性傷害加成(命器隨機屬性、靈寵),各槽相加
   const gearEl: Partial<Record<Element, number>> = {};
   for (const g of gear) {
@@ -523,6 +528,9 @@ export function statsOf(s: SaveData) {
     stoneMult,
     breakBonus,
     gearEl,
+    dmgMult,
+    dmgTakenMult,
+    reviveChance,
     weaponEl: weapon?.element ?? talisman?.element,
     tengfu: tf,
   };
@@ -963,7 +971,11 @@ function resolveMonsterDeath(s: SaveData): Modal | null {
     s.hp -= dmg;
     pushDamageEvent("player", dmg, mon.element);
     const line = `${mon.name} 隕落之際,歸墟之力轟然爆發,你受到 ${dmg} 點傷害${absorbed > 0 ? `(護盾抵擋 ${absorbed} 點)` : ""}!`;
-    if (s.hp <= 0) return handlePlayerDefeat(s, `${line}你與歸墟道祖同歸於盡。`);
+    if (s.hp <= 0) {
+      const defeat = defeatOrRevive(s, `${line}你與歸墟道祖同歸於盡。`);
+      if (defeat) return defeat;
+      return winCombat(s);
+    }
     log(s, line);
   }
   return winCombat(s);
@@ -1502,6 +1514,20 @@ function resolveAscensionRoll(s: SaveData, chance: number): Modal {
 
 // 玩家氣血歸零時的統一處理——不論死因是怪物攻擊還是狀態效果的持續傷害(2.21 版起,DOT 也可能致死,
 // 抽成共用函式以免兩處各寫一份)。天劫神靈試煉例外:不扣靈石,直接以減半後機率完成渡劫判定。
+// 5.6 版六道轉輪鐲:氣血歸零時,每場戰鬥一次、依機率以半血復活(天劫試煉除外);
+// 復活回傳 null,呼叫端照常繼續戰鬥,否則交給 handlePlayerDefeat 結算戰敗
+function defeatOrRevive(s: SaveData, causeLine: string): Modal | null {
+  const c = s.combat;
+  const { reviveChance, hpMax } = statsOf(s);
+  if (c && !c.tianjieTrial && !c.liudaoRevived && reviveChance > 0 && Math.random() < reviveChance) {
+    c.liudaoRevived = true;
+    s.hp = Math.floor(hpMax / 2);
+    log(s, causeLine, `六道轉輪鐲嗡然轉動——你自輪迴中折返,以半數氣血(${formatHpPair(s.hp, hpMax)})重回戰局!`);
+    return null;
+  }
+  return handlePlayerDefeat(s, causeLine);
+}
+
 function handlePlayerDefeat(s: SaveData, causeLine: string): Modal {
   const { hpMax, mpMax } = statsOf(s);
   const surviveHp = Math.max(1, Math.floor(hpMax * 0.3));
@@ -1587,6 +1613,9 @@ function monsterTurn(s: SaveData, attackMult: number, counter = false): { lines:
   if (enraged) dmg *= 3;
   const crit = DAOZU_IDS.has(mon.id) && Math.random() < DAOZU_CRIT_CHANCE;
   if (crit) dmg = Math.floor(dmg * DAOZU_CRIT_MULT);
+  // 5.6 版六道轉輪鐲:受到的傷害減免
+  const { dmgTakenMult } = statsOf(s);
+  if (dmgTakenMult < 1) dmg = Math.max(1, Math.floor(dmg * dmgTakenMult));
   let statusNote = "";
   const statusKind = STATUS_BY_ELEMENT[mon.element];
   if (statusKind && Math.random() < STATUS_PROC_CHANCE) {
@@ -1613,7 +1642,9 @@ function monsterTurn(s: SaveData, attackMult: number, counter = false): { lines:
   s.hp -= dmgAfterShield;
   pushDamageEvent("player", dmgAfterShield, mon.element);
   if (s.hp <= 0) {
-    return { lines, defeat: handlePlayerDefeat(s, lines[lines.length - 1]) };
+    const defeat = defeatOrRevive(s, lines[lines.length - 1]);
+    if (defeat) return { lines, defeat };
+    return { lines };
   }
   log(s, ...lines);
   return { lines };
@@ -1690,7 +1721,10 @@ function postPlayerTurn(s: SaveData): { loot?: Modal } {
     s.hp -= plyTick.dmg;
     for (const ev of plyTick.events) pushDamageEvent("player", ev.dmg, ev.element);
     const line = `你因${plyTick.labels.join("、")}持續受創!`;
-    if (s.hp <= 0) return { loot: handlePlayerDefeat(s, line) };
+    if (s.hp <= 0) {
+      const defeat = defeatOrRevive(s, line);
+      if (defeat) return { loot: defeat };
+    }
     log(s, line);
   }
 
@@ -2187,7 +2221,13 @@ function craftSucceeded(s: SaveData, rec: Recipe, lifeCost = 0): ActionResult {
   // 丹藥/仙物類產出效果不隨品質浮動(exp/heal/mp 等非 atkBonus/defBonus/speedBonus,浮動無意義),
   // 直接原樣給予;裝備類維持既有的 ±30% 屬性浮動機制。坐騎只有移動倍率,同樣不浮動。
   const isPillLike = result.kind === "pill" || result.kind === "special" || result.kind === "mount";
-  const rolledId = isPillLike ? rec.result : `${rec.result}@${rand(70, 130)}`;
+  // 5.6 版六道轉輪鐲:後綴是傷害加成百分比(12~18),不是 ±30% 的品質浮動
+  const rolledId =
+    rec.result === LIUDAO_ZHUO
+      ? `${rec.result}@${rand(LIUDAO_DMG_PCT[0], LIUDAO_DMG_PCT[1])}`
+      : isPillLike
+        ? rec.result
+        : `${rec.result}@${rand(70, 130)}`;
   give(s, rolledId);
   const rolled = itemById(rolledId);
   const lifeNote = lifeCost > 0 ? `(耗壽元 ${lifeCost} 年)` : "";
@@ -2833,7 +2873,7 @@ function applyActionInner(
       }
 
       const mon = monsterById(s.combat.monsterId);
-      const { atk, weaponEl, hpMax, gearEl } = statsOf(s);
+      const { atk, weaponEl, hpMax, gearEl, dmgMult } = statsOf(s);
       const sectMult = Number(payload.sectDamageMult ?? 1);
       const weaken = atkMultFromStatus(s.combat.playerStatus);
       const buff = s.combat.pendingElementBuff;
@@ -2945,7 +2985,7 @@ function applyActionInner(
       if (Math.random() < (MONSTER_DODGE_CHANCE[mon.id] ?? 0)) {
         log(s, `你同時施展【${names}】,${mon.name} 身形一晃,竟憑空避過這一擊!` + (extraNotes.length ? `(${extraNotes.join("、")})` : ""));
       } else {
-        const taken = daozuDamageTaken(s, Math.max(1, Math.floor(atk * rawPower * sectMult * weaken * (0.9 + Math.random() * 0.2))));
+        const taken = daozuDamageTaken(s, Math.max(1, Math.floor(atk * rawPower * dmgMult * sectMult * weaken * (0.9 + Math.random() * 0.2))));
         const dmg = taken.dmg;
         let statusNote = taken.note;
         for (const t of techs) {
@@ -3044,8 +3084,8 @@ function applyActionInner(
         return { save: s };
       }
       const mon = monsterById(s.combat.monsterId);
-      const { atk, gearEl } = statsOf(s);
-      const gearElMult = 1 + (gearEl[tech.element] ?? 0);
+      const { atk, gearEl, dmgMult } = statsOf(s);
+      const gearElMult = (1 + (gearEl[tech.element] ?? 0)) * dmgMult;
       const mult = elementMult(tech.element, mon.element, mon.ignoresCounters);
       const level = techLevelOf(s, techId);
       const lvlMult = techPowerMult(level);

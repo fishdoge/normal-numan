@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { applyAction, newSave, normalizeSave, statsOf, currentZoneOf } from "../engine";
 import type { SaveData } from "../engine";
 import { REALMS } from "../data/realms";
-import { MONSTERS, MINGQI_DROPS, mingqiDropsOf } from "../data/world";
+import { MONSTERS, MINGQI_DROPS, mingqiDropsOf, RECIPES } from "../data/world";
 import { itemById, isKnownItem, parseMingqiVariant, rollMingqiId, MINGQI_TIERS } from "../data/items";
 import { mockRandom, freshCombatSave } from "./testUtils";
 
@@ -176,5 +176,95 @@ describe("飄渺符", () => {
     const low = newSave("測試員", "huangfeng");
     low.inventory["piaomiaofu"] = 1;
     expect(applyAction(low, "travel", { to: "jindi", mode: "piaomiao" }).error).toMatch(/仙界/);
+  });
+});
+
+describe("六道轉輪鐲(神器命器)", () => {
+  const xianFighter = (monsterId: string) => {
+    const s = freshCombatSave("huadao", monsterId, { learned: ["huoqiu"], hand: ["huoqiu"], monsterHp: 1e12 });
+    s.realmIdx = REALMS.findIndex((r) => r.stage === 10);
+    return s;
+  };
+
+  it("列在神器分頁,需兩顆太乙丹、太乙精魂與各仙域稀有素材", async () => {
+    const { DIVINE_RECIPE_IDS, isDivineItem, forgeMinutesOf } = await import("../data/crafting");
+    const rec = RECIPES.find((r) => r.id === "r_liudao_zhuanlun_zhuo")!;
+    expect(DIVINE_RECIPE_IDS).toContain(rec.id);
+    expect(isDivineItem("liudao_zhuanlun_zhuo@15")).toBe(true);
+    expect(rec.materials.find((m) => m.id === "taiyidan")?.n).toBe(2);
+    expect(rec.taiyiSoul).toBe(true);
+    for (const m of rec.materials) expect(itemById(m.id), m.id).toBeTruthy();
+    expect(forgeMinutesOf(rec)).toBe(360);
+  });
+
+  it("出爐時傷害加成 12%~18% 隨機,受傷 −8%、戰敗 40% 復活", () => {
+    const a = itemById("liudao_zhuanlun_zhuo@12");
+    const b = itemById("liudao_zhuanlun_zhuo@18");
+    expect(a.dmgPct).toBeCloseTo(0.12);
+    expect(b.dmgPct).toBeCloseTo(0.18);
+    expect(b.name).toBe("六道轉輪鐲(傷害 +18%)");
+    expect(a.kind).toBe("mingqi");
+    expect(a.dmgTakenReduce).toBe(0.08);
+    expect(a.reviveChance).toBe(0.4);
+  });
+
+  it("煉成時擲出 12~18 的後綴", () => {
+    const s = xianFighter("shulang");
+    s.combat = null;
+    s.stones = 1e12;
+    s.energy = 9999;
+    for (const m of RECIPES.find((r) => r.id === "r_liudao_zhuanlun_zhuo")!.materials) s.inventory[m.id] = 99;
+    s.inventory["taiyi_jinghun_tianhu"] = 1;
+    restore = mockRandom([0.99, 0.99]); // 不失敗、擲最高
+    const started = applyAction(s, "craft", { recipeId: "r_liudao_zhuanlun_zhuo" });
+    expect(started.error).toBeUndefined();
+    expect(started.save.forge?.recipeId).toBe("r_liudao_zhuanlun_zhuo");
+    expect(started.save.inventory["taiyidan"]).toBe(97);
+  });
+
+  it("佩戴後符寶傷害提高", () => {
+    const dmgWith = (ming: string | null) => {
+      restore?.();
+      restore = mockRandom([0.99, 0.5, 0.99, 0.99]);
+      const s = xianFighter("shulang");
+      s.equippedMing = ming;
+      return applyAction(s, "castBatch", { techIds: ["huoqiu"] }).damageEvents!.find((e) => e.target === "monster")!.amount;
+    };
+    const base = dmgWith(null);
+    expect(dmgWith("liudao_zhuanlun_zhuo@18") / base).toBeCloseTo(1.18, 1);
+  });
+
+  it("佩戴後受到的傷害降低 8%", () => {
+    const s = newSave("測試員", "huadao");
+    s.equippedMing = "liudao_zhuanlun_zhuo@15";
+    expect(statsOf(s).dmgTakenMult).toBeCloseTo(0.92);
+    expect(statsOf(s).reviveChance).toBe(0.4);
+  });
+
+  it("被擊敗時擲中 40% 就半血復活,每場只觸發一次", () => {
+    const s = xianFighter("shulang");
+    s.equippedMing = "liudao_zhuanlun_zhuo@15";
+    s.hp = 1;
+    // 怪物回合:第一擲不閃避(0.99),其餘擲 0 → 必定命中,復活判定擲 0 成功
+    restore = mockRandom([0.99, ...Array(40).fill(0)]);
+    const r = applyAction(s, "endTurn", {});
+    expect(r.save.combat).toBeTruthy();
+    expect(r.save.combat?.liudaoRevived).toBe(true);
+    expect(r.save.hp).toBe(Math.floor(statsOf(r.save).hpMax / 2));
+
+    // 第二次就不會再復活
+    restore();
+    restore = mockRandom([0.99, ...Array(40).fill(0)]);
+    r.save.hp = 1;
+    const r2 = applyAction(r.save, "endTurn", {});
+    expect(r2.save.combat).toBeNull();
+  });
+
+  it("沒佩戴就照常戰敗", () => {
+    const s = xianFighter("shulang");
+    s.hp = 1;
+    restore = mockRandom([0.99, ...Array(40).fill(0)]);
+    const r = applyAction(s, "endTurn", {});
+    expect(r.save.combat).toBeNull();
   });
 });

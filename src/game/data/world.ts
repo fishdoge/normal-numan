@@ -758,3 +758,33 @@ for (const m of MONSTERS) {
   const pet = ELITE_PET_DROPS[XIAN_ZONE_OF_MONSTER.get(m.id) ?? ""];
   if (pet && !m.drops.some((d) => d.id === pet)) m.drops.push({ id: pet, chance: ELITE_PET_CHANCE });
 }
+
+// ═══ 5.6 版:神器命器 · 六道轉輪鐲(煉器堂「神器」分頁,不需圖譜;失敗時材料、太乙丹與太乙精魂全數損失) ═══
+RECIPES.push({
+  id: "r_liudao_zhuanlun_zhuo",
+  result: "liudao_zhuanlun_zhuo",
+  name: "六道轉輪鐲",
+  desc: "以輪迴界的六道輪片為骨,融七大仙域的稀世之材,再以兩顆太乙丹為引、太乙精魂為魂,於爐中轉足六道輪迴方成。",
+  reqStage: 10,
+  stones: 3_000_000_000, // 30 仙元石
+  failChance: 0.35,
+  taiyiSoul: true,
+  materials: [
+    { id: "taiyidan", n: 2 },
+    { id: "lh_x_lunpian", n: 10 }, // 六道輪片
+    { id: "lh_x_mo", n: 5 }, // 判官墨
+    { id: "lh_x_tangzha", n: 5 }, // 孟婆湯渣
+    { id: "zt_x_shennian", n: 5 }, // 道祖神念晶
+    { id: "hx_x_hunyu", n: 5 }, // 煞魂玉
+    { id: "zm_x_xuesha", n: 5 }, // 血神砂
+    { id: "mh_x_qiongqigu", n: 3 }, // 窮奇骨
+    { id: "jy_x_jinsha", n: 3 }, // 太陽金砂
+    { id: "bh_x_hunyu", n: 3 }, // 冰魂玉
+    { id: "xuantian_canpian", n: 5 }, // 玄天殘片
+    { id: "wx_xian_jin", n: 5 },
+    { id: "wx_xian_mu", n: 5 },
+    { id: "wx_xian_shui", n: 5 },
+    { id: "wx_xian_huo", n: 5 },
+    { id: "wx_xian_tu", n: 5 },
+  ],
+});

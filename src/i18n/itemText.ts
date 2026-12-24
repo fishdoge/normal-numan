@@ -2,7 +2,7 @@
 // 依「基底 id」查詢(品質浮動道具的 "id@113" 會先拆除 @ 後綴)。
 import { Language, DictKey } from "./dict";
 import { Element, ItemDef, formatStones } from "@/game/types";
-import { parseMingqiVariant } from "@/game/data/items";
+import { parseMingqiVariant, LIUDAO_ZHUO } from "@/game/data/items";
 import { ELEMENT_LABEL_EN } from "./labelText";
 import { techById } from "@/game/data/techniques";
 import { RECIPES } from "@/game/data/world";
@@ -60,6 +60,7 @@ export const ITEM_TEXT_EN: Record<string, { name: string; desc: string; effect?:
   changyuanguo: { name: "Enduring-Origin Fruit", desc: "A spirit fruit condensed from the qi of long life; it melts on the tongue and lengthens one's years." },
   xuantian_faguo: { name: "Xuantian Dharma Fruit", desc: "A fruit of the Xuantian spirit root, holding a wisp of pure heavenly qi." },
   tianming_guo: { name: "Heaven's Mandate Fruit", desc: "A rare fruit from the land of destiny that kindles the life-fire and thickens the blood." },
+  liudao_zhuanlun_zhuo: { name: "Six Paths Reincarnation Bangle", desc: "A bangle with six-path wheel shards as its bones and Taiyi pills as its catalyst; the cycle of reincarnation turns endlessly upon it.", effect: "Card damage +12%–18% (rolled when forged), damage taken −8%; when defeated by a monster, 40% chance to revive at half HP (once per battle)" },
   piaomiaofu: { name: "Drifting-Mist Talisman", desc: "A black-market spatial talisman, its runes like drifting cloud; crush it and you are ten thousand miles away.", effect: "Immortal Realm only: pick an opened immortal zone on the world map and arrive instantly (faction tolls still apply)" },
   mq_dingyuan: { name: "Settled-Origin Fate Disc", desc: "When a lord of Nascent Soul rank or above falls, shards of its fate condense into this disc.", effect: "Breakthrough +4% and one random elemental damage bonus (12%–14%); usable from Nascent Soul" },
   mq_jinxian: { name: "Golden Immortal Fate Seal", desc: "A jade seal cast from a wisp of the Grand Supreme Golden Immortal's fate-fire.", effect: "Breakthrough +5% and one random elemental damage bonus (14%–16%); usable from Nascent Soul" },
@@ -235,6 +236,7 @@ function splitQualityId(id: string): { baseId: string; suffix: string } {
   if (at === -1) return { baseId: id, suffix: "" };
   const baseId = id.slice(0, at);
   // 5.6 版命器:"mq_dingyuan@火13" → 〔Fire 13%〕
+  if (baseId === LIUDAO_ZHUO) return { baseId, suffix: `(DMG +${id.slice(at + 1)}%)` };
   const mq = parseMingqiVariant(id);
   if (mq) return { baseId, suffix: `[${ELEMENT_LABEL_EN[mq.el]} ${mq.pct}%]` };
   const quality = Number(id.slice(at + 1));
@@ -302,6 +304,9 @@ export function itemStatLine(item: ItemDef, t: (k: DictKey) => string, lang: Lan
   if (item.speedBonus) parts.push(t("statLineSpeed").replace("{n}", String(item.speedBonus)));
   if (item.stoneMult) parts.push(t("statLineStoneMult").replace("{n}", String(item.stoneMult)));
   if (item.breakBonus) parts.push(t("statLineBreakBonus").replace("{n}", String(Math.round(item.breakBonus * 100))));
+  if (item.dmgPct) parts.push(t("statLineDmgPct").replace("{n}", String(Math.round(item.dmgPct * 100))));
+  if (item.dmgTakenReduce) parts.push(t("statLineDmgTaken").replace("{n}", String(Math.round(item.dmgTakenReduce * 100))));
+  if (item.reviveChance) parts.push(t("statLineRevive").replace("{n}", String(Math.round(item.reviveChance * 100))));
   for (const [el, v] of Object.entries(item.elemDmg ?? {})) {
     parts.push(
       t("statLineElemDmg")

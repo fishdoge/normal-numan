@@ -142,8 +142,10 @@ export const XUANTIAN_FAIL = 0.35; // 5.4 版由 40% 改為 35%
 export const XUANTIAN_STONES = 2_500_000_000; // 5.4 版:爐火之資 25 仙元石
 
 // 神器(5.4 版):玄天仙器煉化與道祖神念符,煉器堂另立「神器」分頁、紫框顯示,皆需太乙精魂一枚
-export const DIVINE_RECIPE_IDS = ["r_zt_b_shennian_fu"];
-export const isDivineItem = (id: string) => id.split("@")[0] === "zt_b_shennian_fu";
+// 5.6 版:六道轉輪鐲(神器命器)同列神器
+export const DIVINE_RECIPE_IDS = ["r_zt_b_shennian_fu", "r_liudao_zhuanlun_zhuo"];
+const DIVINE_ITEM_IDS = new Set(["zt_b_shennian_fu", "liudao_zhuanlun_zhuo"]);
+export const isDivineItem = (id: string) => DIVINE_ITEM_IDS.has(id.split("@")[0]);
 export const TAIYI_SOUL_IDS = ["taiyi_jinghun_tianhu", "taiyi_jinghun_zhenlong", "taiyi_jinghun_baxia", "taiyi_jinghun_pixiu"];
 
 // 十階器具的煉製時間(5.4 版,真實分鐘):開爐即扣材料,時間到才出爐揭曉成敗。
@@ -151,6 +153,7 @@ export const TAIYI_SOUL_IDS = ["taiyi_jinghun_tianhu", "taiyi_jinghun_zhenlong",
 const FORGE_ZONE_RANK: Record<string, number> = { beihan: 0, jinyuan: 0, manhuang: 1, zhenmo: 1, lunhui: 1, huixian: 2, zhongtu: 2 };
 export const XUANTIAN_FORGE_MINUTES = 360;
 export function forgeMinutesOf(rec: Recipe): number {
+  if (rec.id === "r_liudao_zhuanlun_zhuo") return XUANTIAN_FORGE_MINUTES; // 神器命器與玄天仙器同需 6 小時
   if ((rec.reqStage ?? 1) < 10 || !GEAR_KINDS.includes(itemById(rec.result).kind)) return 0;
   const rank = FORGE_ZONE_RANK[RECIPE_ZONE[rec.id] ?? ""] ?? 0;
   return rec.dropOnly ? 240 + 60 * rank : 60 + 30 * rank;

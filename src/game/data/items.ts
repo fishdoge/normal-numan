@@ -287,6 +287,10 @@ export const ITEMS: ItemDef[] = [
   { id: "mq_taixu", name: "太虛命鏡", kind: "mingqi", desc: "照見前世今生的命鏡,只在仙界至強之主身死時碎落人間。", effect: "突破成功率 +8%,並帶一種屬性傷害(18%~20%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.08, reqStage: 4 },
   { id: "mq_daozu", name: "道祖命輪", kind: "mingqi", desc: "道祖以自身大道刻成的命輪,一轉一世,萬中無一得見。", effect: "突破成功率 +12%,並帶一種屬性傷害(21%~23%);元嬰期以上皆可佩戴", price: 0, dropOnly: true, breakBonus: 0.12, reqStage: 4 },
 
+  // ── 神器命器(5.6 版):六道轉輪鐲,煉器堂「神器」分頁煉製;傷害加成於出爐時在 12%~18% 之間隨機,
+  //    以 "liudao_zhuanlun_zhuo@15" 表示 +15%(見下方 itemById) ──
+  { id: "liudao_zhuanlun_zhuo", name: "六道轉輪鐲", kind: "mingqi", desc: "以六道輪片為骨、太乙丹為引煉成的手鐲,鐲上六道輪迴生生不息,戴者一念可入輪迴、一念可出。", effect: "符寶傷害 +12%~18%(出爐時決定)、受到的傷害 −8%;被妖獸擊敗時有 40% 機率以半血復活(每場戰鬥一次)", price: 0, dropOnly: true, reqStage: 10, dmgTakenReduce: 0.08, reviveChance: 0.4 },
+
   // ── 5.6 版靈寵:四處仙域的區域菁英低機率掉落,以屬性傷害為主 ──
   { id: "pet_bingpo_qilin", name: "冰魄雪麒", kind: "pet", element: "水", desc: "北寒萬載玄冰孕出的雪麒麟,呵氣成霜。", effect: "水屬性傷害 +16%", price: 0, elemDmg: { 水: 0.16 }, stoneMult: 1.1, atkBonus: 12000, defBonus: 6000, speedBonus: 100, reqStage: 10, dropOnly: true },
   { id: "pet_jinwu_chu", name: "金烏幼雛", kind: "pet", element: "火", desc: "三足金烏遺下的幼雛,羽翼間跳動著太陽真火。", effect: "火屬性傷害 +18%", price: 0, elemDmg: { 火: 0.18 }, stoneMult: 1.1, atkBonus: 20000, defBonus: 8000, speedBonus: 150, reqStage: 10, dropOnly: true },
@@ -537,6 +541,11 @@ export function itemById(id: string): ItemDef {
   if (at === -1) return ITEMS.find((i) => i.id === id)!;
   const baseId = id.slice(0, at);
   const base = ITEMS.find((i) => i.id === baseId)!;
+  // 六道轉輪鐲:後綴是出爐時擲出的傷害加成百分比(12~18),不是一般煉器的品質
+  if (baseId === LIUDAO_ZHUO && base) {
+    const pct = Math.min(LIUDAO_DMG_PCT[1], Math.max(LIUDAO_DMG_PCT[0], Math.round(Number(id.slice(at + 1)) || 15)));
+    return { ...base, id, name: `${base.name}(傷害 +${pct}%)`, dmgPct: pct / 100 };
+  }
   const variant = parseMingqiVariant(id);
   if (variant && base) {
     return {
@@ -601,3 +610,7 @@ export function rollMingqiId(tier: number, rnd: () => number = Math.random): str
   const pct = t.pct[0] + Math.floor(rnd() * (t.pct[1] - t.pct[0] + 1));
   return `${t.id}@${el}${pct}`;
 }
+
+// ═══ 5.6 版:神器命器 · 六道轉輪鐲 ═══
+export const LIUDAO_ZHUO = "liudao_zhuanlun_zhuo";
+export const LIUDAO_DMG_PCT: [number, number] = [12, 18];

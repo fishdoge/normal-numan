@@ -7,6 +7,36 @@ import { renderLootLine } from "./ColoredText";
 import { REALMS } from "@/game/data/realms";
 import { nameColorOf } from "@/game/types";
 import WishBook from "./WishBook";
+import Tooltip from "./Tooltip";
+import { itemById, isXuantianArtifact } from "@/game/data/items";
+import { isXianItem, XIAN_ITEM_COLOR } from "@/game/types";
+import { itemDisplayName, itemDisplayDesc, itemStatLine } from "@/i18n/itemText";
+import { kindLabel } from "@/i18n/labelText";
+import {
+  equippedItemIds,
+  splitChatMessage,
+  chatTagLabel,
+  chatTagToken,
+  MAX_CHAT_TAGS,
+} from "@/game/chatTags";
+import type { Language } from "@/i18n/dict";
+
+// 對話集裡被 @ 標記的裝備:名稱著色、虛線底線,滑鼠移上去看屬性
+function ChatItemTag({ itemId, lang, t }: { itemId: string; lang: Language; t: ReturnType<typeof useT> }) {
+  const item = itemById(itemId);
+  if (!item) return null;
+  const name = itemDisplayName(item, lang);
+  const color = isXuantianArtifact(itemId) ? "text-xuantian" : isXianItem(item) ? XIAN_ITEM_COLOR : "text-gold";
+  const stat = itemStatLine(item, t, lang);
+  const tip = [`${name} · ${kindLabel(item.kind, lang)}`, stat, itemDisplayDesc(item, lang)].filter(Boolean).join("\n");
+  return (
+    <Tooltip content={tip} multiline>
+      <span className={`${color} cursor-help underline decoration-dotted underline-offset-2`}>
+        {chatTagLabel(name)}
+      </span>
+    </Tooltip>
+  );
+}
 
 interface ChatMessage {
   id: number;
@@ -26,7 +56,31 @@ export default function LogChatPanel() {
   const [tab, setTab] = useState<"log" | "chat" | "wish">("log");
   const log = useGame((x) => x.save?.log ?? []);
   const myName = useGame((x) => x.save?.name ?? "");
+  const lang = useGame((x) => x.language);
+  const save = useGame((x) => x.save);
   const tt = useT();
+  // 5.6 版:@ 標記身上的裝備
+  const myGear = equippedItemIds(save);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const insertTag = (itemId: string) => {
+    const label = chatTagLabel(itemDisplayName(itemById(itemId), lang));
+    setText((prev) => `${prev.replace(/[@＠]$/, "")}${label} `);
+    setPickerOpen(false);
+    chatInputRef.current?.focus();
+  };
+  // 送出前把「@【名稱】」換成 {{eq:id}};只換身上裝備,最多 MAX_CHAT_TAGS 個
+  const encodeTags = (raw: string) => {
+    let n = 0;
+    let out = raw;
+    for (const id of myGear) {
+      const label = chatTagLabel(itemDisplayName(itemById(id), lang));
+      while (n < MAX_CHAT_TAGS && out.includes(label)) {
+        out = out.replace(label, chatTagToken(id));
+        n++;
+      }
+    }
+    return out;
+  };
 
   const logBoxRef = useRef<HTMLDivElement>(null);
   // 是否貼齊底部:手動往上捲回顧舊訊息後就不再被新訊息強制拉走,除非重新貼底或切換頁籤回來
@@ -54,6 +108,7 @@ export default function LogChatPanel() {
   const [sending, setSending] = useState(false);
   const [chatErr, setChatErr] = useState("");
   const chatBoxRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
   const chatPinnedRef = useRef(true);
   const handleChatScroll = () => {
     const el = chatBoxRef.current;
@@ -105,7 +160,7 @@ export default function LogChatPanel() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: t }),
+        body: JSON.stringify({ message: encodeTags(t) }),
       });
       const j = await res.json();
       if (!res.ok) {
@@ -177,20 +232,69 @@ export default function LogChatPanel() {
                 >
                   {m.name}:
                 </span>
-                <span className="text-cream/90 break-words">{m.message}</span>
+                <span className="text-cream/90 break-words">
+                  {splitChatMessage(m.message).map((seg, i) =>
+                    "text" in seg ? (
+                      <span key={i}>{seg.text}</span>
+                    ) : (
+                      <ChatItemTag key={i} itemId={seg.itemId} lang={lang} t={tt} />
+                    ),
+                  )}
+                </span>
               </p>
             ))}
           </div>
           {chatErr && <p className="text-xs text-vermillion mt-1 shrink-0">{chatErr}</p>}
+          {pickerOpen && (
+            <div className="mt-2 shrink-0 border border-gold/30 bg-ink/95 rounded-sm p-1.5">
+              <p className="text-[11px] text-faded mb-1">{tt("chatTagPickTitle")}</p>
+              {myGear.length === 0 ? (
+                <p className="text-xs text-faded/70">{tt("chatTagNoGear")}</p>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {myGear.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="chip hover:text-gold hover:border-gold/60 py-1 px-2"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => insertTag(id)}
+                    >
+                      {kindLabel(itemById(id).kind, lang)} · {itemDisplayName(itemById(id), lang)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div className="mt-2 flex gap-2 shrink-0">
+            <button
+              type="button"
+              className={`btn shrink-0 !px-2.5 ${pickerOpen ? "border-gold/60 text-gold" : ""}`}
+              title={tt("chatTagBtnTip")}
+              onClick={() => setPickerOpen((o) => !o)}
+            >
+              @
+            </button>
             <input
+              ref={chatInputRef}
               type="text"
               value={text}
-              maxLength={200}
+              maxLength={400}
               placeholder={tt("chatPlaceholder")}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setText(v);
+                // 打出 @ 時跳出身上裝備清單
+                if (/[@＠]$/.test(v) && v.length > text.length) setPickerOpen(true);
+                else if (!v) setPickerOpen(false);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") send();
+                if (e.key === "Escape") setPickerOpen(false);
+                if (e.key === "Enter") {
+                  setPickerOpen(false);
+                  send();
+                }
               }}
               className="flex-1 min-w-0 bg-smoke border border-faded/30 rounded-sm px-2 py-1.5 text-sm text-parchment"
             />

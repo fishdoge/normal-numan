@@ -12,9 +12,11 @@ export default function Tooltip({
   content,
   children,
   block,
+  multiline,
 }: {
   content: string;
   children: React.ReactNode;
+  multiline?: boolean; // true:content 中的換行照樣換行(對話集裝備標記用)
   block?: boolean; // true:外層改用 block 排版(包住整個道具區塊時用),預設 inline-block(包住單一行內元素時用)
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -51,7 +53,7 @@ export default function Tooltip({
           <span
             ref={tipRef}
             style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
-            className="pointer-events-none fixed z-[200] block w-max max-w-xs whitespace-normal rounded-sm border border-gold/40 bg-ink px-2.5 py-1.5 text-xs leading-relaxed text-cream shadow-lg"
+            className={`pointer-events-none fixed z-[200] block w-max max-w-xs ${multiline ? "whitespace-pre-line" : "whitespace-normal"} rounded-sm border border-gold/40 bg-ink px-2.5 py-1.5 text-xs leading-relaxed text-cream shadow-lg`}
           >
             {content}
           </span>,

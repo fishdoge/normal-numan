@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
+import { chatDisplayLength, equippedItemIds, sanitizeChatTags } from "@/game/chatTags";
 
 export const runtime = "nodejs";
 
-const MAX_LEN = 200;
+const MAX_LEN = 200; // 玩家看到的字數(裝備標記以「@【名稱】」計)
+const MAX_RAW_LEN = 1000; // 含標記語法的原始長度上限
 
 // GET:最近 100 則訊息(依時間正序,供直接渲染);?after=id 可只拉取更新的訊息供輪詢
 export async function GET(req: NextRequest) {
@@ -36,9 +38,18 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "未登入" }, { status: 401 });
 
   const { message } = await req.json();
-  const text = String(message ?? "").trim();
+  let text = String(message ?? "").trim();
   if (!text) return NextResponse.json({ error: "訊息不可為空" }, { status: 400 });
-  if (text.length > MAX_LEN) {
+  if (text.length > MAX_RAW_LEN) {
+    return NextResponse.json({ error: `訊息過長(上限 ${MAX_LEN} 字)` }, { status: 400 });
+  }
+  // 5.6 版:@ 標記裝備——只放行發言者此刻身上的裝備,其餘退回純文字
+  if (text.includes("{{eq:")) {
+    const saveRows = await sql`SELECT data FROM saves WHERE user_id = ${user.id}`;
+    const save = (saveRows[0] as { data: Parameters<typeof equippedItemIds>[0] } | undefined)?.data;
+    text = sanitizeChatTags(text, equippedItemIds(save));
+  }
+  if (chatDisplayLength(text) > MAX_LEN) {
     return NextResponse.json({ error: `訊息過長(上限 ${MAX_LEN} 字)` }, { status: 400 });
   }
 

@@ -23,6 +23,7 @@ export const metadata: Metadata = {
 interface PaymentRow {
   token: string;
   user_id: number | null;
+  player_name: string | null;
   username: string | null;
   kind: "revival" | "item" | "tianting";
   item_id: string | null;
@@ -85,9 +86,9 @@ export default async function AdminPaymentsPage() {
     reconcileNote = "暫時無法向 Stripe 確認待付款紀錄(金鑰未設定或連線失敗),以下為資料庫現況。";
   }
   const rows = (await sql`
-    SELECT p.token, p.user_id, u.username, p.kind, p.item_id, p.amount_usd, p.status, p.fulfill,
+    SELECT p.token, p.user_id, u.username, COALESCE(NULLIF(s.data->>'name', ''), u.name) AS player_name, p.kind, p.item_id, p.amount_usd, p.status, p.fulfill,
       p.created_at, p.paid_at
-    FROM payment_log p LEFT JOIN users u ON u.id = p.user_id
+    FROM payment_log p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN saves s ON s.user_id = p.user_id
     ORDER BY p.created_at DESC LIMIT 5000`) as PaymentRow[];
 
   const all = summarize(rows);
@@ -228,6 +229,7 @@ export default async function AdminPaymentsPage() {
               <tr>
                 <th>建立時間</th>
                 <th>帳號</th>
+                <th>玩家名稱</th>
                 <th>商品</th>
                 <th>金額</th>
                 <th>狀態</th>
@@ -239,13 +241,14 @@ export default async function AdminPaymentsPage() {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8}>尚無付款紀錄</td>
+                  <td colSpan={9}>尚無付款紀錄</td>
                 </tr>
               ) : (
                 rows.slice(0, 300).map((r) => (
                   <tr key={r.token}>
                     <td>{date(r.created_at)}</td>
                     <td>{r.username ?? (r.user_id != null ? `#${r.user_id}` : "—")}</td>
+                    <td>{r.player_name || "—"}</td>
                     <td>{productName(r)}</td>
                     <td className="admin-numeric">{usd(amountOf(r))}</td>
                     <td>{STATUS_LABEL[r.status] ?? r.status}</td>

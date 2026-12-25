@@ -644,7 +644,8 @@ export default function Game() {
                 </div>
               </div>
             </div>
-            <div className="game-col-right relative md:col-start-2 lg:col-start-3 h-[22rem] lg:h-auto">
+            {/* 5.6 版:手機(<768px)上見聞錄 / 對話集面板拉高到約七成螢幕高、至少 30rem,平板與桌面維持原樣 */}
+            <div className="game-col-right relative md:col-start-2 lg:col-start-3 h-[22rem] max-md:h-[max(30rem,70vh)] lg:h-auto">
               <div className="h-full lg:absolute lg:inset-0">
                 <LogChatPanel />
               </div>

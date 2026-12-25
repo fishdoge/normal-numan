@@ -14,11 +14,17 @@ import "@fontsource/noto-sans-tc/700.css";
 import "./globals.css";
 import "./night.css";
 import Footer from "@/components/Footer";
+import {
+  SITE_URL,
+  SITE_TITLE,
+  SITE_DESCRIPTION,
+  GAME_NAME,
+  GAME_NAME_EN,
+  PUBLISHER,
+  OG_IMAGE,
+  GUIDE_PAGES,
+} from "@/lib/seo";
 
-const SITE_URL = "https://www.immortality.website";
-const SITE_TITLE = "凡人修仙傳 · 文字修仙 RPG";
-const SITE_DESCRIPTION =
-  "以《凡人修仙傳》韓立的修仙之路為藍本的免費線上文字修仙冒險遊戲。從煉氣期一路修煉至金仙、太乙境,習得青竹風雲劍等仙法秘笈,煉丹煉器、遊歷天南亂星海、加入宗門並肩闖蕩——支援繁體中文與英文雙語介面。";
 const KEYWORDS = [
   "修仙",
   "修仙遊戲",
@@ -40,8 +46,8 @@ export const metadata: Metadata = {
   title: { default: SITE_TITLE, template: `%s · ${SITE_TITLE}` },
   description: SITE_DESCRIPTION,
   keywords: KEYWORDS,
-  authors: [{ name: "閎旺科技" }],
-  creator: "閎旺科技",
+  authors: [{ name: PUBLISHER }],
+  creator: PUBLISHER,
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
   openGraph: {
@@ -51,25 +57,55 @@ export const metadata: Metadata = {
     siteName: SITE_TITLE,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: `${GAME_NAME} 文字修仙 RPG` }],
   },
   twitter: {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
   },
 };
 
+// 結構化資料:VideoGame(遊戲本體)+ WebSite + Organization,並列出遊戲指南拓展頁,
+// 讓搜尋引擎與 AI 摘要知道這是什麼遊戲、誰做的、去哪裡讀說明。
 const JSON_LD = {
   "@context": "https://schema.org",
-  "@type": "Game",
-  name: "凡人修仙傳",
-  alternateName: "A Mortal's Journey to Immortality",
-  description: SITE_DESCRIPTION,
-  url: SITE_URL,
-  applicationCategory: "Game",
-  genre: ["文字冒險", "修仙", "RPG"],
-  inLanguage: ["zh-Hant", "en"],
-  author: { "@type": "Organization", name: "閎旺科技" },
+  "@graph": [
+    {
+      "@type": "VideoGame",
+      "@id": `${SITE_URL}/#game`,
+      name: GAME_NAME,
+      alternateName: [GAME_NAME_EN, SITE_TITLE],
+      description: SITE_DESCRIPTION,
+      url: SITE_URL,
+      image: `${SITE_URL}${OG_IMAGE}`,
+      applicationCategory: "GameApplication",
+      operatingSystem: "Web browser",
+      gamePlatform: ["Web browser", "PC", "Mobile"],
+      genre: ["文字冒險", "修仙", "RPG", "卡牌戰鬥"],
+      playMode: ["SinglePlayer", "MultiPlayer"],
+      inLanguage: ["zh-Hant", "en"],
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+      author: { "@id": `${SITE_URL}/#org` },
+      publisher: { "@id": `${SITE_URL}/#org` },
+      subjectOf: GUIDE_PAGES.map((p) => ({
+        "@type": "Article",
+        name: p.h1,
+        url: `${SITE_URL}/${p.slug}`,
+      })),
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_TITLE,
+      url: SITE_URL,
+      inLanguage: "zh-Hant",
+      publisher: { "@id": `${SITE_URL}/#org` },
+    },
+    { "@type": "Organization", "@id": `${SITE_URL}/#org`, name: PUBLISHER },
+  ],
 };
 
 // Google Analytics(GA4)追蹤 ID

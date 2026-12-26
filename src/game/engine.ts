@@ -286,6 +286,7 @@ export interface DamageEvent {
   amount: number;
   element?: Element;
   advantage?: "super" | "resist";
+  kind?: "dot"; // 5.6 版:持續傷害(中毒、灼燒等效果)另外標示,前端排在旁邊一欄,不跟出牌傷害疊在一起
 }
 let pendingDamageEvents: DamageEvent[] = [];
 function pushDamageEvent(
@@ -293,8 +294,9 @@ function pushDamageEvent(
   amount: number,
   element?: Element,
   advantage?: DamageEvent["advantage"],
+  kind?: DamageEvent["kind"],
 ) {
-  if (amount > 0) pendingDamageEvents.push({ target, amount, element, advantage });
+  if (amount > 0) pendingDamageEvents.push({ target, amount, element, advantage, ...(kind ? { kind } : {}) });
 }
 
 export interface ActionResult {
@@ -1689,7 +1691,7 @@ function postPlayerTurn(s: SaveData): { loot?: Modal } {
     const taken = daozuDamageTaken(s, monTick.dmg);
     const scale = taken.dmg / monTick.dmg;
     s.combat.monsterHp -= taken.dmg;
-    for (const ev of monTick.events) pushDamageEvent("monster", Math.floor(ev.dmg * scale), ev.element);
+    for (const ev of monTick.events) pushDamageEvent("monster", Math.floor(ev.dmg * scale), ev.element, undefined, "dot");
     log(s, `${mon.name} 因${monTick.labels.join("、")}持續受創!${taken.note}`);
     if (s.combat.monsterHp <= 0) {
       const end = resolveMonsterDeath(s);
@@ -1719,7 +1721,7 @@ function postPlayerTurn(s: SaveData): { loot?: Modal } {
   s.combat.playerStatus = plyTick.list;
   if (plyTick.dmg > 0) {
     s.hp -= plyTick.dmg;
-    for (const ev of plyTick.events) pushDamageEvent("player", ev.dmg, ev.element);
+    for (const ev of plyTick.events) pushDamageEvent("player", ev.dmg, ev.element, undefined, "dot");
     const line = `你因${plyTick.labels.join("、")}持續受創!`;
     if (s.hp <= 0) {
       const defeat = defeatOrRevive(s, line);

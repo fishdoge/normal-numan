@@ -391,6 +391,15 @@ body::after {
 }
 /* 傷害數字的爆閃襯底(3.16 版新增):只有屬性克制(advantage === "super")的傷害數字才會多這一圈,
    襯在數字後方(z-index 負值),顏色透過 panels.tsx 傳入的 --burst-color 動態決定。 */
+/* 5.6 版:浮動傷害數字左右錯開的幅度,窄螢幕收斂一些避免超出畫面 */
+.dmg-floats {
+  --dmg-spread: 1;
+}
+@media (max-width: 640px) {
+  .dmg-floats {
+    --dmg-spread: 0.6;
+  }
+}
 .dmg-float-burst {
   position: absolute;
   inset: -12px -26px;
@@ -2084,17 +2093,55 @@ body::after {
   border-color: #fcd34d;
   color: #fde68a;
 }
-/* 5.6 版:三生石彩蛋——淡紫微光 */
-.region-marker.is-sansheng .region-marker-seal {
-  border-color: #c4b5fd;
-  color: #ede9fe;
-  box-shadow:
-    0 0 0 3px rgba(13, 11, 8, 0.75),
-    0 0 14px rgba(196, 181, 253, 0.45);
-}
 .sansheng-list {
   max-height: 14rem;
   overflow-y: auto;
+}
+/* 5.6 版:三生石——輿圖上的傳送門節點(淡紫微光)與獨立的三生石框 */
+.wmap-node.is-sansheng .wmap-node-seal {
+  border-color: #c4b5fd;
+  color: #ede9fe;
+  background: radial-gradient(circle at 35% 30%, #4c3d86, #1b1438 70%);
+  box-shadow:
+    0 0 0 3px rgba(13, 11, 8, 0.6),
+    0 0 16px rgba(196, 181, 253, 0.55);
+}
+.wmap-node.is-sansheng.is-on .wmap-node-seal {
+  border-color: #ede9fe;
+}
+.wmap-lines path.is-sansheng {
+  stroke: rgba(196, 181, 253, 0.7);
+  stroke-dasharray: 2 6;
+}
+.sansheng-overlay {
+  z-index: 110;
+}
+.sansheng-box {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border: 1px solid rgba(196, 181, 253, 0.4);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #151230, #0a0f19);
+  box-shadow: 0 0 40px rgba(124, 58, 237, 0.25);
+}
+.sansheng-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-bottom: 1px solid rgba(196, 181, 253, 0.25);
+}
+.sansheng-body {
+  padding: 14px 16px 16px;
+}
+.sansheng-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  background: rgba(8, 12, 20, 0.7);
 }
 .region-map-hint {
   position: absolute;

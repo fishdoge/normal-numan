@@ -13,6 +13,7 @@ import {
   type ReactZoomPanPinchRef,
 } from "react-zoom-pan-pinch";
 import { Drawer } from "vaul";
+import SanshengStoneModal, { SANSHENG_ART } from "./SanshengStone";
 import { useGame, statsOf, currentZoneOf, travelOptionsOf, tollOf, PIAOMIAO_FU } from "@/game/store";
 import { LOCATIONS, REGIONS } from "@/game/data/world";
 import { formatStones } from "@/game/types";
@@ -67,6 +68,10 @@ import {
 } from "@/i18n/worldText";
 
 const HOUR = 3_600_000;
+// 5.6 版:三生石——仙界輿圖上中土仙域旁的傳送門,只能從中土仙域免費、瞬間前往
+const SANSHENG_ID = "__sansheng__";
+const SANSHENG_GATE = "zhongtu";
+const EXTRA_POS: Record<string, { x: number; y: number }> = { [SANSHENG_ID]: { x: 68, y: 15 } };
 const MAX_SCALE = 2.5;
 // 手機抽屜的停點:先露出名稱與前往按鈕,往上拉看完整資訊
 const DRAWER_PEEK = 210;
@@ -92,7 +97,7 @@ type Pt = { x: number; y: number };
 // 一打開就全部看得到。左右留名稱寬度,上方留「你在此」,下方留名稱與標籤;手機下方再扣掉抽屜露出的高度。
 // 放大倍率設上限,只有一兩個地域時不會被拉得太開。
 function layoutOf(zones: Zone[], w: number, h: number, bottomInset: number): Record<string, Pt> {
-  const ps = zones.map((z) => ZONE_MAP_POS[z.id] ?? { x: 50, y: 36 });
+  const ps = zones.map((z) => ZONE_MAP_POS[z.id] ?? EXTRA_POS[z.id] ?? { x: 50, y: 36 });
   if (!ps.length || !w) return {};
   const xs = ps.map((p) => p.x);
   const ys = ps.map((p) => p.y);
@@ -197,14 +202,26 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
   const zones = ZONES.filter((z) => z.tier === tier && visible(z));
   const ids = new Set(zones.map((z) => z.id));
   const routes = ROUTES.filter((r) => ids.has(r.a) && ids.has(r.b));
+  // 三生石:看得到中土仙域的仙界輿圖上,畫在中土旁邊,以傳送門相連
+  const showStone = tier === "xianjie" && ids.has(SANSHENG_GATE);
+  const stoneOn = showStone && selectedId === SANSHENG_ID;
+  const [stoneOpen, setStoneOpen] = useState(false);
+  const canEnterStone = hereId === SANSHENG_GATE && !travel && !visit && !inCombat;
+
   // 桌機永遠有資訊欄(未選時顯示所在地);手機關掉抽屜就是未選
-  const sel =
-    zones.find((z) => z.id === selectedId) ??
-    (mobile ? undefined : (zones.find((z) => z.id === hereId) ?? zones[0]));
+  const sel = stoneOn
+    ? undefined
+    : (zones.find((z) => z.id === selectedId) ??
+      (mobile ? undefined : (zones.find((z) => z.id === hereId) ?? zones[0])));
 
   // 地圖框與節點位置(手機下方扣掉抽屜露出的高度,節點不會被擋住)
   const box = useBoxSize();
-  const P = layoutOf(zones, box.w, box.h, mobile ? DRAWER_PEEK : 0);
+  const P = layoutOf(
+    showStone ? [...zones, { id: SANSHENG_ID } as Zone] : zones,
+    box.w,
+    box.h,
+    mobile ? DRAWER_PEEK : 0,
+  );
 
   // 趕路中的光點
   let mover: Pt | null = null;
@@ -267,6 +284,8 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
     fac,
     opts,
     onClose,
+    canEnterStone,
+    openStone: () => setStoneOpen(true),
   };
 
   const map = (
@@ -304,6 +323,12 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
                     />
                   );
                 })}
+                {showStone && P[SANSHENG_ID] && (
+                  <path
+                    d={routeD(P[SANSHENG_GATE], P[SANSHENG_ID], false)}
+                    className={`is-portal is-sansheng ${stoneOn ? "is-hot" : ""}`}
+                  />
+                )}
                 {travel && ids.has(travel.from) && ids.has(travel.to) && (
                   <path d={routeD(P[travel.from], P[travel.to], false)} className="is-travel" />
                 )}
@@ -342,6 +367,18 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
                   </button>
                 );
               })}
+              {showStone && P[SANSHENG_ID] && (
+                <button
+                  type="button"
+                  className={`wmap-node is-sansheng ${stoneOn ? "is-on" : ""}`}
+                  style={{ left: P[SANSHENG_ID].x, top: P[SANSHENG_ID].y }}
+                  onClick={() => pick(SANSHENG_ID)}
+                  aria-pressed={stoneOn}
+                >
+                  <span className="wmap-node-seal">石</span>
+                  <span className="wmap-node-name">{t("sanshengName")}</span>
+                </button>
+              )}
               {mover && <span className="wmap-mover" style={{ left: mover.x, top: mover.y }} />}
             </div>
           </TransformComponent>
@@ -415,9 +452,9 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
 
         <div className="wmap-body">
           {map}
-          {!mobile && sel && (
+          {!mobile && (stoneOn || sel) && (
             <aside className="wmap-info">
-              <ZoneInfo key={sel.id} zone={sel} ctx={ctx} />
+              {stoneOn ? <SanshengGateInfo ctx={ctx} /> : sel && <ZoneInfo key={sel.id} zone={sel} ctx={ctx} />}
             </aside>
           )}
         </div>
@@ -426,7 +463,7 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
       {/* 手機:底部抽屜,先露出名稱與前往按鈕,往上拉看完整資訊 */}
       {mobile && (
         <Drawer.Root
-          open={!!sel}
+          open={!!sel || stoneOn}
           onOpenChange={(o) => !o && setSelectedId(null)}
           modal={false}
           snapPoints={SNAPS}
@@ -440,18 +477,56 @@ export default function WorldMapModal({ onClose }: { onClose: () => void }) {
               aria-describedby={undefined}
             >
               <div className="wmap-drawer-handle" />
-              {sel && (
+              {stoneOn ? (
                 <>
-                  <Drawer.Title className="sr-only">{zName(sel)}</Drawer.Title>
-                  <ZoneInfo key={sel.id} zone={sel} ctx={ctx} />
+                  <Drawer.Title className="sr-only">{t("sanshengName")}</Drawer.Title>
+                  <SanshengGateInfo ctx={ctx} />
                 </>
+              ) : (
+                sel && (
+                  <>
+                    <Drawer.Title className="sr-only">{zName(sel)}</Drawer.Title>
+                    <ZoneInfo key={sel.id} zone={sel} ctx={ctx} />
+                  </>
+                )
               )}
             </Drawer.Content>
           </Drawer.Portal>
         </Drawer.Root>
       )}
+      {stoneOpen && <SanshengStoneModal onClose={() => setStoneOpen(false)} />}
     </div>,
     document.body,
+  );
+}
+
+// 三生石傳送門:免費、瞬間抵達,只能從中土仙域踏入
+function SanshengGateInfo({ ctx }: { ctx: Ctx }) {
+  const { t, busy, canEnterStone, openStone } = ctx;
+  return (
+    <div className="wmap-zone">
+      <div className="wmap-info-art" style={{ "--wmap-art": `url(${SANSHENG_ART})` } as CSSProperties} />
+      <div className="wmap-info-body">
+        <div className="wmap-info-head">
+          <p className="text-[11px] text-faded tracking-widest">{t("sanshengGateSub")}</p>
+          <h3 className="wmap-info-title">{t("sanshengName")}</h3>
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            <span className="chip text-violet-200 border-violet-300/50">{t("sanshengGateFree")}</span>
+          </div>
+        </div>
+        <p className="text-xs text-faded mt-2 leading-relaxed">{t("sanshengGateDesc")}</p>
+        <div className="mt-3 space-y-2">
+          <button
+            className="btn w-full border-violet-300/60 text-violet-200"
+            disabled={busy || !canEnterStone}
+            onClick={openStone}
+          >
+            {t("sanshengGateGo")}
+          </button>
+          {!canEnterStone && <p className="text-[11px] text-amber-300">{t("sanshengGateOnly")}</p>}
+        </div>
+      </div>
+    </div>
   );
 }
 type Ctx = {
@@ -468,6 +543,8 @@ type Ctx = {
   now: number;
   inCombat: boolean;
   inDwelling: boolean;
+  canEnterStone: boolean;
+  openStone: () => void;
   fac: ReturnType<typeof factionById>;
   opts: ReturnType<typeof travelOptionsOf>;
   onClose: () => void;
@@ -587,6 +664,15 @@ function ZoneInfo({ zone, ctx }: { zone: Zone; ctx: Ctx }) {
         <p className="text-xs text-faded mt-2 leading-relaxed">
           {ZONE_NOTE[zone.id] ? t(ZONE_NOTE[zone.id]) : regionDisplayDesc(region, lang)}
         </p>
+        {zone.id === SANSHENG_GATE && isHere && (
+          <button
+            className="btn w-full mt-2 border-violet-300/60 text-violet-200"
+            disabled={busy || !ctx.canEnterStone}
+            onClick={ctx.openStone}
+          >
+            {t("sanshengGateGo")}
+          </button>
+        )}
 
         {(areas.length > 0 || plainLocs.length > 0) && (
           <div className="mt-3">

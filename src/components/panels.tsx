@@ -545,47 +545,76 @@ function DrainBar({ pct, mainClass }: { pct: number; mainClass: string }) {
 // tone,例如法器/法術攻擊等無屬性傷害);advantage 額外標示「克制!/抵抗」,僅玩家出牌造成的傷害
 // 才會帶,同時決定字級與發光強度——克制的這一下明顯放大 + 多一圈爆閃襯底,被剋則縮小示弱,一般
 // 傷害維持中等字級,拉開三者的視覺份量差異。
+// 5.6 版:同一時間的多個數字不再疊在同一點——出牌傷害在中間一欄左右交錯排開,持續傷害(中毒、灼燒等)
+// 另外排在右側一欄並標示「持續傷害」;同一次行動產生的數字依 seq 依序錯開 0.22 秒冒出。
+const HIT_SLOTS: [number, number][] = [
+  [0, 0],
+  [-84, 20],
+  [84, 20],
+  [-42, 42],
+  [42, 42],
+];
+const DOT_X = 175;
 function DamageFloats({ target, tone }: { target: "monster" | "player"; tone: string }) {
   const t = useT();
   const events = useGame((x) => x.damageEvents);
   const consume = useGame((x) => x.consumeDamageEvent);
   const mine = events.filter((e) => e.target === target);
   if (mine.length === 0) return null;
+  let hitIdx = 0;
+  let dotIdx = 0;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center overflow-visible z-10">
+    <div className="dmg-floats pointer-events-none absolute inset-x-0 top-0 flex justify-center overflow-visible z-10">
       {mine.map((e) => {
+        const isDot = e.kind === "dot";
+        const [x, y] = isDot ? [DOT_X, (dotIdx++ % 4) * 30] : HIT_SLOTS[hitIdx++ % HIT_SLOTS.length];
         const hex =
           e.element && e.element !== "無" ? ELEMENT_HEX[e.element] : (TONE_HEX[tone] ?? "#eeac43");
-        const sizeClass =
-          e.advantage === "super" ? "text-4xl" : e.advantage === "resist" ? "text-xl" : "text-3xl";
+        const sizeClass = isDot
+          ? "text-2xl"
+          : e.advantage === "super"
+            ? "text-4xl"
+            : e.advantage === "resist"
+              ? "text-xl"
+              : "text-3xl";
         return (
           <span
             key={e.id}
-            className={`absolute flex flex-col items-center font-mono font-black ${sizeClass} animate-dmgFloat ${
-              e.element && e.element !== "無" ? ELEMENT_COLOR[e.element] : tone
-            }`}
-            style={{
-              textShadow: `0 1px 3px rgba(0,0,0,0.75), 0 0 14px ${hexToRgba(hex, 0.85)}, 0 0 30px ${hexToRgba(hex, 0.4)}`,
-            }}
-            onAnimationEnd={() => consume(e.id)}
+            className="absolute"
+            style={{ transform: `translate(calc(${x}px * var(--dmg-spread, 1)), ${y}px)` }}
           >
-            {e.advantage === "super" && (
-              <span
-                aria-hidden="true"
-                className="dmg-float-burst"
-                style={{ "--burst-color": hex } as CSSProperties}
-              />
-            )}
-            <span>-{formatDamage(e.amount)}</span>
-            {e.advantage && (
-              <span
-                className={`text-[11px] font-bold tracking-wide ${
-                  e.advantage === "super" ? "text-gold" : "text-faded"
-                }`}
-              >
-                {e.advantage === "super" ? t("dmgAdvantageSuper") : t("dmgAdvantageResist")}
-              </span>
-            )}
+            <span
+              className={`flex flex-col items-center font-mono font-black ${sizeClass} animate-dmgFloat ${
+                e.element && e.element !== "無" ? ELEMENT_COLOR[e.element] : tone
+              }`}
+              style={{
+                textShadow: `0 1px 3px rgba(0,0,0,0.75), 0 0 14px ${hexToRgba(hex, 0.85)}, 0 0 30px ${hexToRgba(hex, 0.4)}`,
+                animationDelay: `${Math.min(1.2, (e.seq ?? 0) * 0.22)}s`,
+              }}
+              onAnimationEnd={() => consume(e.id)}
+            >
+              {e.advantage === "super" && !isDot && (
+                <span
+                  aria-hidden="true"
+                  className="dmg-float-burst"
+                  style={{ "--burst-color": hex } as CSSProperties}
+                />
+              )}
+              <span>-{formatDamage(e.amount)}</span>
+              {isDot ? (
+                <span className="text-[11px] font-bold tracking-wide text-faded">{t("dmgDotLabel")}</span>
+              ) : (
+                e.advantage && (
+                  <span
+                    className={`text-[11px] font-bold tracking-wide ${
+                      e.advantage === "super" ? "text-gold" : "text-faded"
+                    }`}
+                  >
+                    {e.advantage === "super" ? t("dmgAdvantageSuper") : t("dmgAdvantageResist")}
+                  </span>
+                )
+              )}
+            </span>
           </span>
         );
       })}

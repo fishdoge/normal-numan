@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="三生石">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b0a1f"/>
+      <stop offset="0.55" stop-color="#22184a"/>
+      <stop offset="1" stop-color="#3b2a5e"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f5f0ff"/>
+      <stop offset="0.6" stop-color="#d9cdfb"/>
+      <stop offset="1" stop-color="#d9cdfb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#c4b5fd" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b86a8"/>
+      <stop offset="0.45" stop-color="#55506f"/>
+      <stop offset="1" stop-color="#2a2740"/>
+    </linearGradient>
+    <linearGradient id="stoneEdge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="river" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c3d86"/>
+      <stop offset="1" stop-color="#140f2c"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d1733"/>
+      <stop offset="1" stop-color="#09070f"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="mist"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#sky)"/>
+  <!-- 星 -->
+  <g fill="#ede9fe">
+    <circle cx="60" cy="40" r="1.2"/><circle cx="140" cy="90" r="0.9"/><circle cx="230" cy="30" r="1.4"/>
+    <circle cx="320" cy="70" r="0.8"/><circle cx="470" cy="28" r="1.1"/><circle cx="540" cy="85" r="0.9"/>
+    <circle cx="700" cy="50" r="1.3"/><circle cx="760" cy="110" r="0.8"/><circle cx="100" cy="150" r="0.7"/>
+    <circle cx="380" cy="20" r="0.9"/><circle cx="610" cy="140" r="0.7"/><circle cx="20" cy="110" r="0.9"/>
+  </g>
+  <!-- 月 -->
+  <circle cx="640" cy="80" r="70" fill="url(#moon)" opacity="0.8"/>
+  <circle cx="640" cy="80" r="30" fill="#f5f0ff" opacity="0.9"/>
+
+  <!-- 遠山 -->
+  <path d="M0 250 L90 190 L170 225 L260 170 L350 220 L420 195 L520 235 L610 180 L700 220 L800 195 L800 300 L0 300 Z" fill="#2c2250" opacity="0.9"/>
+  <path d="M0 275 L120 235 L220 265 L330 230 L460 270 L560 240 L680 268 L800 245 L800 310 L0 310 Z" fill="#1f1840"/>
+
+  <!-- 忘川 -->
+  <path d="M0 300 C200 285 300 320 420 305 C560 288 660 318 800 300 L800 360 C640 375 520 345 400 360 C260 378 140 350 0 365 Z" fill="url(#river)"/>
+  <g stroke="#c4b5fd" stroke-opacity="0.35" stroke-width="1.5" fill="none">
+    <path d="M40 318 C90 312 130 322 180 316"/>
+    <path d="M470 312 C520 306 570 318 620 311"/>
+    <path d="M250 340 C300 334 350 344 400 338"/>
+    <path d="M640 342 C680 338 720 346 760 340"/>
+  </g>
+  <!-- 彼岸花 -->
+  <g fill="#e11d48" opacity="0.85">
+    <circle cx="90" cy="372" r="4"/><circle cx="118" cy="380" r="3"/><circle cx="660" cy="376" r="4"/>
+    <circle cx="700" cy="384" r="3"/><circle cx="60" cy="392" r="3"/><circle cx="735" cy="370" r="3.5"/>
+  </g>
+
+  <!-- 岸 -->
+  <path d="M0 360 C150 350 260 372 400 366 C540 360 660 352 800 362 L800 450 L0 450 Z" fill="url(#ground)"/>
+
+  <!-- 石後光暈 -->
+  <ellipse cx="400" cy="250" rx="190" ry="170" fill="url(#halo)"/>
+
+  <!-- 三生石 -->
+  <path d="M336 390 C326 330 330 250 345 190 C356 145 378 110 404 104 C432 98 452 128 462 170 C474 222 478 300 470 390 Z" fill="url(#stone)" stroke="#a5a0c8" stroke-opacity="0.5" stroke-width="2"/>
+  <path d="M336 390 C326 330 330 250 345 190 C356 145 378 110 404 104 C432 98 452 128 462 170 C474 222 478 300 470 390 Z" fill="url(#stoneEdge)"/>
+  <!-- 石紋 -->
+  <g stroke="#1b1930" stroke-opacity="0.55" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M356 220 C366 235 362 250 372 262"/>
+    <path d="M448 205 C440 225 452 240 444 258"/>
+    <path d="M360 320 C372 330 368 345 380 356"/>
+    <path d="M450 310 C442 328 456 342 448 360"/>
+  </g>
+  <!-- 刻字 -->
+  <g filter="url(#glow)" fill="#ede9fe" font-family="'Noto Serif TC','Songti TC','PMingLiU',serif" font-weight="900" text-anchor="middle" font-size="40">
+    <text x="403" y="200">三</text>
+    <text x="403" y="252">生</text>
+    <text x="403" y="304">石</text>
+  </g>
+  <!-- 底座碎石 -->
+  <g fill="#2a2740">
+    <ellipse cx="403" cy="392" rx="96" ry="12"/>
+    <ellipse cx="318" cy="394" rx="18" ry="7"/><ellipse cx="490" cy="395" rx="22" ry="8"/>
+  </g>
+
+  <!-- 霧 -->
+  <g fill="#c4b5fd" opacity="0.18" filter="url(#mist)">
+    <ellipse cx="160" cy="340" rx="160" ry="22"/>
+    <ellipse cx="640" cy="350" rx="170" ry="24"/>
+    <ellipse cx="400" cy="400" rx="260" ry="20"/>
+  </g>
+  <!-- 螢光 -->
+  <g fill="#ddd6fe" filter="url(#glow)">
+    <circle cx="300" cy="230" r="2"/><circle cx="510" cy="200" r="2.2"/><circle cx="280" cy="320" r="1.6"/>
+    <circle cx="530" cy="300" r="1.8"/><circle cx="350" cy="150" r="1.4"/><circle cx="470" cy="140" r="1.5"/>
+  </g>
+</svg>

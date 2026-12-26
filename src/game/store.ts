@@ -130,7 +130,7 @@ interface ClientState {
   language: Language; // 介面顯示語言(中文 / English),見 src/i18n
   // 戰鬥浮動傷害數字(3.5 版新增):每次 act() 回傳的 damageEvents 附上前端自產的唯一 id 後累積於此,
   // CombatPanel 依 id 渲染浮動數字動畫,動畫結束呼叫 consumeDamageEvent 移除,避免重複觸發。
-  damageEvents: (DamageEvent & { id: string })[];
+  damageEvents: (DamageEvent & { id: string; seq?: number })[];
   // 遊歷探索的選擇(4.2 版;5.2 版改以地域為單位):放在 store,戰鬥畫面切換回來後地圖仍停在原本的地域與秘境。
   // zone 為 null 時跟隨玩家現在所在的地域
   explore: { zone: string | null; area: string | null; selected: string | null };
@@ -204,6 +204,7 @@ export const useGame = create<ClientState>()((set, get) => ({
         const stamped = (j.damageEvents as DamageEvent[]).map((e, i) => ({
           ...e,
           id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+          seq: i, // 同一次行動裡的先後順序,前端依此錯開出現時間
         }));
         set((st) => ({ damageEvents: [...st.damageEvents, ...stamped] }));
       }
@@ -213,7 +214,9 @@ export const useGame = create<ClientState>()((set, get) => ({
       // 數字與打擊特效先播完一小段再切換畫面與跳出戰利品彈窗,busy 在等待期間維持 true,避免搶跑。
       const isLethalTransition = !!prevCombat && !j.save?.combat && hasDamage;
       if (isLethalTransition) {
-        await new Promise((resolve) => window.setTimeout(resolve, LETHAL_TRANSITION_DELAY_MS));
+        // 5.6 版:同一次行動的數字依序錯開 0.22 秒冒出,最後一個也要來得及看到
+        const stagger = Math.min(1200, (j.damageEvents.length - 1) * 220);
+        await new Promise((resolve) => window.setTimeout(resolve, LETHAL_TRANSITION_DELAY_MS + stagger));
       }
       // 清空殘留傷害事件:戰鬥面板(DamageFloats/HitImpact)只在 combat 存在時掛載,一旦 combat 變
       // null 就整個卸載,動畫播到一半也會被打斷、onAnimationEnd 不會觸發,事件永遠留在 damageEvents

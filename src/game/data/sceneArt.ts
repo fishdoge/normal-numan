@@ -29,7 +29,6 @@ const SPECIAL_ART: Record<string, string> = {
   __wander__: "/images/world/moonlit-mountains.webp",
   __tianjie__: "/images/world/regions/lingjie-leiming.webp",
   __futu__: "/images/world/regions/jinyuan.webp",
-  __sansheng__: "/images/world/regions/kunpeng.webp", // 5.6 版:三生石(暫借鯤鵬遺海插畫)
   // 3.19 版一次性秘境地圖道具(locationId 為 __map_{道具 id}__)
   __map_guanghanjie__: "/images/world/regions/guanghan.webp",
   __map_kunpeng_yihai__: "/images/world/regions/kunpeng.webp",

@@ -46,11 +46,12 @@ const config: Config = {
         // 3.15 版:拉長顯示時間並補上一段「停留」,原本 1.1s 幾乎邊冒出來就邊開始淡出,常常來不及看清數字。
         // 3.16 版:進場改成「彈出」——從縮小帶點傾斜開始,瞬間放大超過原尺寸再回彈,比單純淡入更有力道。
         dmgFloat: {
+          // 5.6 版:總長 2.6s,中段停留更久(約 1.7s 清楚可讀)才往上淡出
           "0%": { opacity: "0", transform: "translateY(6px) scale(0.4) rotate(-4deg)" },
-          "10%": { opacity: "1", transform: "translateY(-6px) scale(1.35) rotate(2deg)" },
-          "22%": { opacity: "1", transform: "translateY(-10px) scale(1.05) rotate(-1deg)" },
-          "70%": { opacity: "1", transform: "translateY(-32px) scale(1) rotate(0deg)" },
-          "100%": { opacity: "0", transform: "translateY(-50px) scale(0.92) rotate(0deg)" },
+          "7%": { opacity: "1", transform: "translateY(-6px) scale(1.35) rotate(2deg)" },
+          "15%": { opacity: "1", transform: "translateY(-10px) scale(1.05) rotate(-1deg)" },
+          "80%": { opacity: "1", transform: "translateY(-26px) scale(1) rotate(0deg)" },
+          "100%": { opacity: "0", transform: "translateY(-46px) scale(0.92) rotate(0deg)" },
         },
         // 3.12 版新增:超稀有符寶(如未來的「電」屬性)卡面邊框微微明滅,呼應「閃電金色外框」的
         // 特效需求,幅度刻意收斂(box-shadow 而非位移/縮放)避免手牌區太吵。
@@ -61,7 +62,7 @@ const config: Config = {
       },
       animation: {
         floatUp: "floatUp .4s ease-out",
-        dmgFloat: "dmgFloat 1.6s ease-out forwards",
+        dmgFloat: "dmgFloat 2.6s ease-out both",
         legendaryGlow: "legendaryGlow 2.2s ease-in-out infinite",
       },
     },

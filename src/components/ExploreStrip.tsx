@@ -19,7 +19,6 @@ import {
   RIFT_COOLDOWN_HOURS,
 } from "@/game/data/factions";
 import FactionPicker from "./FactionPicker";
-import SanshengStone from "./SanshengStone";
 import WorldMapModal from "./WorldMapModal";
 import { areasOfZone } from "@/game/data/xianExpansion";
 import { WORLD_TIERS, zoneById, locationsOfZone, locationRevealed } from "@/game/data/geography";
@@ -37,8 +36,6 @@ import {
 } from "@/i18n/worldText";
 
 const FUTU = "__futu__";
-// 5.6 版:三生石——每張地域地圖都看得到的小彩蛋,沒有妖獸,只刻著協助建造天庭的道友名聲事蹟
-const SANSHENG = "__sansheng__";
 const NUMERALS = "一二三四五六七八九十";
 
 // 地圖上第 i 個(共 n 個)印記的位置:由左至右均分,高低規律交錯(不再用正弦亂數般的起伏,看起來才不歪)。
@@ -171,7 +168,7 @@ export default function ExploreStrip() {
   const energyLackGather = energy < ENERGY_COST.gather;
   const energyLackHunt = energy < ENERGY_COST.hunt;
   const loc =
-    selected && selected !== FUTU && selected !== SANSHENG ? LOCATIONS.find((l) => l.id === selected) : undefined;
+    selected && selected !== FUTU ? LOCATIONS.find((l) => l.id === selected) : undefined;
   const locked = loc ? !canEnterStage(realm.stage, loc.reqStage) : false;
   const challenge = loc ? !locked && loc.reqStage > realm.stage : false;
   const cantAct = !isHere;
@@ -184,7 +181,6 @@ export default function ExploreStrip() {
       challenge: canEnterStage(realm.stage, l.reqStage) && l.reqStage > realm.stage,
     })),
     ...(showFutu ? [{ id: FUTU, name: t("futuTitle"), locked: false, challenge: false }] : []),
-    ...(locs.length > 0 ? [{ id: SANSHENG, name: t("sanshengName"), locked: false, challenge: false }] : []),
   ];
   const narrow = useNarrow();
   const perRow = narrow ? 4 : Math.max(1, markers.length);
@@ -370,14 +366,14 @@ export default function ExploreStrip() {
           <button
             key={m.id}
             type="button"
-            className={`region-marker ${selected === m.id ? "is-on" : ""} ${m.locked ? "is-locked" : ""} ${m.challenge ? "is-challenge" : ""} ${m.id === FUTU ? "is-futu" : ""} ${m.id === SANSHENG ? "is-sansheng" : ""}`}
+            className={`region-marker ${selected === m.id ? "is-on" : ""} ${m.locked ? "is-locked" : ""} ${m.challenge ? "is-challenge" : ""} ${m.id === FUTU ? "is-futu" : ""}`}
             title={m.challenge ? t("exploreChallengeTip") : undefined}
             style={{ left: `${points[i].x}%`, top: `${points[i].y}%` }}
             onClick={() => setSelected(selected === m.id ? null : m.id)}
             aria-pressed={selected === m.id}
           >
             <span className="region-marker-seal">
-              {m.id === FUTU ? "塔" : m.id === SANSHENG ? "石" : NUMERALS[i] ?? i + 1}
+              {m.id === FUTU ? "塔" : NUMERALS[i] ?? i + 1}
             </span>
             <span className="region-marker-name">
               {m.name}
@@ -406,9 +402,7 @@ export default function ExploreStrip() {
             }
           />
           <div className="region-detail-copy">
-            {selected === SANSHENG ? (
-              <SanshengStone />
-            ) : loc ? (
+            {loc ? (
               <>
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span className="text-lg font-black tracking-[0.2em] text-parchment">

@@ -165,8 +165,13 @@ async function handleTianting(token: string, userId: number): Promise<"done"> {
 export async function reconcileStalePayments(limit = 30) {
   const rows = (await sql`
     SELECT token FROM payment_log
-    WHERE status = 'pending' AND created_at < now() - interval '24 hours'
+    WHERE status = 'pending' AND left(token, 3) = 'cs_' AND created_at < now() - interval '24 hours'
     ORDER BY created_at LIMIT ${limit}`) as { token: string }[];
   for (const r of rows) await reconcileToken(r.token);
-  return rows.length;
+  // 只回報真的有結果(已付款或已逾時)的筆數,查不到的仍維持待付款
+  if (!rows.length) return 0;
+  const settled = (await sql`
+    SELECT count(*)::int AS n FROM payment_log
+    WHERE token = ANY(${rows.map((r) => r.token)}) AND status <> 'pending'`) as { n: number }[];
+  return settled[0]?.n ?? 0;
 }

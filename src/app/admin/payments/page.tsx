@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { sql, userFromToken, ensureSchema } from "@/lib/db";
 import { reconcileStalePayments } from "@/lib/fulfillment";
 import AdminLogin from "@/components/admin/AdminLogin";
@@ -73,10 +74,35 @@ function summarize(rows: PaymentRow[]) {
   };
 }
 
-export default async function AdminPaymentsPage() {
+// 永久刪除指定日期(台灣時間 0 點)以前建立的付款紀錄。只刪 payment_log 這份統計紀錄;
+// revival_requests / item_purchase_requests 保留,Stripe 重送通知時才不會重複發放。
+async function deletePaymentsBefore(formData: FormData) {
+  "use server";
+  const admin = await userFromToken((await cookies()).get("session")?.value);
+  if (!admin?.is_admin) redirect("/admin/payments");
+  const day = String(formData.get("before") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || formData.get("confirm") !== "yes") redirect("/admin/payments?deleted=invalid");
+  const cutoff = `${day}T00:00:00+08:00`;
+  const removed = (await sql`DELETE FROM payment_log WHERE created_at < ${cutoff}::timestamptz RETURNING token`) as unknown[];
+  console.info(`[admin/payments] ${admin.username} 刪除 ${day} 以前的付款紀錄 ${removed.length} 筆`);
+  redirect(`/admin/payments?deleted=${removed.length}&before=${day}`);
+}
+
+export default async function AdminPaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ deleted?: string; before?: string }>;
+}) {
   const user = await userFromToken((await cookies()).get("session")?.value);
   if (!user?.is_admin) return <AdminLogin username={user?.username} />;
   await ensureSchema();
+  const params = await searchParams;
+  const deleteNote =
+    params.deleted === "invalid"
+      ? "未刪除:請選擇日期並勾選確認。"
+      : params.deleted != null
+        ? `已永久刪除 ${params.before ?? ""} 以前的付款紀錄 ${Number(params.deleted) || 0} 筆。`
+        : "";
   let reconcileNote = "";
   try {
     const n = await reconcileStalePayments();
@@ -182,6 +208,7 @@ export default async function AdminPaymentsPage() {
         <div className="admin-table-note" role="status">
           付款成功率 = 已付款 ÷(已付款 + 逾時未付)。玩家按下購買就會建立一筆付款;24 小時內尚未付款的仍算「待付款」,不計入成功率。
           {reconcileNote && ` ${reconcileNote}`}
+          {deleteNote && ` ${deleteNote}`}
         </div>
         <div className="admin-table-scroll" tabIndex={0} role="region" aria-label="各商品表格">
           <table className="admin-player-table">
@@ -261,6 +288,23 @@ export default async function AdminPaymentsPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="admin-ledger" aria-label="清理舊付款紀錄">
+        <form action={deletePaymentsBefore} className="admin-table-note" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+          <strong>清理舊紀錄</strong>
+          <label>
+            刪除此日期(台灣時間 0 點)以前建立的付款紀錄:{" "}
+            <input type="date" name="before" defaultValue="2026-12-24" required />
+          </label>
+          <label>
+            <input type="checkbox" name="confirm" value="yes" required /> 我了解這會永久刪除,無法復原
+          </label>
+          <button type="submit" className="admin-button">
+            永久刪除
+          </button>
+          <span>只刪除這頁的統計紀錄;付款請求本身保留,不影響防重複發放。</span>
+        </form>
       </section>
     </main>
   );

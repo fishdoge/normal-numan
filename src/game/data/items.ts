@@ -468,8 +468,8 @@ export const ITEMS: ItemDef[] = [
   { id: "mieshadan", name: "滅煞丹", kind: "pill", desc: "以真魔精血調配的奇丹。", price: 0, dropOnly: true, reqStage: 10, cureShaqi: true },
 
   // ── 灰仙界開界道具(3.19 版新增) ──
-  // 5.4 版:界域殘圖(血肉聖殿妖獸 4% 掉落),打開完全隨機開啟輪迴界/真魔界/灰仙界/積菱空境/茶水仙域其一
-  { id: "jieyu_cantu", name: "界域殘圖", kind: "special", desc: "血肉聖殿異獸身上的殘破圖卷,圖上的山川時時變換,指向不同的界域。", effect: "使用後隨機開啟輪迴界、真魔界、灰仙界、積菱空境、茶水仙域其中之一(抽到已開通的地域則殘圖化為飛灰);可於玩家市集轉賣", price: 0, reqStage: 10 },
+  // 5.4 版:界域殘圖(血肉聖殿妖獸 4% 掉落),打開完全隨機開啟輪迴界/真魔界/灰仙界/積菱空境/綠水仙域其一
+  { id: "jieyu_cantu", name: "界域殘圖", kind: "special", desc: "血肉聖殿異獸身上的殘破圖卷,圖上的山川時時變換,指向不同的界域。", effect: "使用後隨機開啟輪迴界、真魔界、灰仙界、積菱空境、綠水仙域其中之一(抽到已開通的地域則殘圖化為飛灰);可於玩家市集轉賣", price: 0, reqStage: 10 },
 
   // ── 通天閣進場道具(3.19 版新增) ──
   { id: "tongtian_ling", name: "通天令", kind: "special", desc: "唯真仙以上方能感應的令牌。", effect: "使用後永久開啟通天閣(真仙以上)", price: 0, dropOnly: true, reqStage: 10 },

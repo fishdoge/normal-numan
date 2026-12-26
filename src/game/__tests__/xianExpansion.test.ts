@@ -17,7 +17,7 @@ afterEach(() => {
 const dupes = (ids: string[]) => ids.filter((id, i) => ids.indexOf(id) !== i);
 
 describe("結構", () => {
-  it("九大仙域(含 5.4 版積菱空境、茶水仙域)各有 2~3 個區域,每區 3~6 個關卡", () => {
+  it("九大仙域(含 5.4 版積菱空境、綠水仙域)各有 2~3 個區域,每區 3~6 個關卡", () => {
     const zones = new Set(XIAN_AREAS.map((a) => a.zone));
     expect(zones.size).toBe(9);
     for (const z of zones) {
@@ -81,9 +81,9 @@ describe("數值", () => {
     const old = MONSTERS.filter((m) => !XIAN_MONSTERS.includes(m) && !m.isLord && !m.elite);
     for (const m of XIAN_MONSTERS.filter((m) => !m.elite && !m.isLord)) {
       const peers = old.filter((o) => tierOf(o.id) === tierOf(m.id)).map((o) => o.hp).sort((a, b) => a - b);
-      if (!peers.length) continue; // 5.4 版全新地域(積菱空境、茶水仙域)沒有既有妖獸可比
+      if (!peers.length) continue; // 5.4 版全新地域(積菱空境、綠水仙域)沒有既有妖獸可比
       const med = peers[Math.floor(peers.length / 2)];
-      expect(m.hp / med, m.id).toBeGreaterThan(0.55);
+      expect(m.hp / med, m.id).toBeGreaterThan(0.5); // 5.6 版調高蠻荒頑石先鋒氣血,中位數上移
       expect(m.hp / med, m.id).toBeLessThan(1.6);
     }
   });

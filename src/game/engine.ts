@@ -762,7 +762,7 @@ export const ATK_TIERS: Record<string, AtkTier> = {
   "x-zhongtu": { refHp: midHpOf(10), refDef: 260000, target: 0.1 }, // 中土仙域:道祖坐鎮,仙界最強(高於灰仙界)
   "x-lunhui": { refHp: midHpOf(10), refDef: 135000, target: 0.08 }, // 5.4 版:輪迴界與蠻荒、真魔同階
   "x-jiling": { refHp: midHpOf(10), refDef: 230000, target: 0.095 }, // 5.4 版:積菱空境介於灰仙與中土之間
-  "x-chashui": { refHp: midHpOf(10), refDef: 20100, target: 0.03 }, // 5.4 版:茶水仙域,輕鬆的補給地
+  "x-chashui": { refHp: midHpOf(10), refDef: 20100, target: 0.03 }, // 5.4 版:綠水仙域,輕鬆的補給地
 };
 const XIAN_TIER_ORDER: Record<string, number> = { chashui: 0, beihan: 1, jinyuan: 2, manhuang: 3, zhenmo: 3, lunhui: 3, huixian: 4, jiling: 4.5, zhongtu: 5 };
 export const tierRank = (key: string) => (key.startsWith("x-") ? 100 + (XIAN_TIER_ORDER[key.slice(2)] ?? 9) : Number(key));
@@ -3595,7 +3595,7 @@ function applyActionInner(
         };
       }
 
-      // 界域殘圖(5.4 版):完全隨機開啟輪迴界/真魔界/灰仙界/積菱空境/茶水仙域其一;抽到已開通的就白白耗掉
+      // 界域殘圖(5.4 版):完全隨機開啟輪迴界/真魔界/灰仙界/積菱空境/綠水仙域其一;抽到已開通的就白白耗掉
       if (itemId === PIAOMIAO_FU) {
         return { save: s, error: "飄渺符須在遊歷探索的輿圖上點選目的地仙域,再按「捏碎飄渺符」使用。" };
       }

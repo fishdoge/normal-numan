@@ -1,5 +1,5 @@
 // 5.4 版:擊敗蠻荒四大地域王後現身血肉聖殿;聖殿妖獸 4% 掉落界域殘圖,打開完全隨機開啟
-// 輪迴界/真魔界/灰仙界/積菱空境/茶水仙域其一;舊的開通方式(真魔門令、灰質破界盤、雲遊尋輪迴)移除。
+// 輪迴界/真魔界/灰仙界/積菱空境/綠水仙域其一;舊的開通方式(真魔門令、灰質破界盤、雲遊尋輪迴)移除。
 import { describe, it, expect, afterEach } from "vitest";
 import { applyAction, newSave, normalizeSave } from "../engine";
 import type { SaveData } from "../engine";
@@ -95,7 +95,7 @@ describe("界域殘圖", () => {
     expect(s.inventory.zhenmo_menling).toBeUndefined();
     expect(s.inventory.jieyu_cantu).toBe(3);
   });
-  it("積菱空境、茶水仙域皆由蠻荒飛遁前往;茶水仙域妖獸很弱但大量掉落補品", () => {
+  it("積菱空境、綠水仙域皆由蠻荒飛遁前往;綠水仙域妖獸很弱但大量掉落補品", () => {
     for (const z of ["jiling", "chashui"]) {
       expect(ZONES.some((x) => x.id === z)).toBe(true);
       expect(ROUTES.some((r) => (r.a === "manhuang" && r.b === z) || (r.b === "manhuang" && r.a === z))).toBe(true);

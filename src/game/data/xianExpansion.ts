@@ -20,7 +20,7 @@ const TIER_BASE: Record<ZoneId, { hp: number; atk: number; exp: number; stones: 
   lunhui: { hp: 205_000_000, atk: 267_000, exp: 760_000, stones: 1_280_000 },
   huixian: { hp: 368_000_000, atk: 399_000, exp: 3_600_000, stones: 6_900_000 },
   zhongtu: { hp: 480_000_000, atk: 480_000, exp: 4_100_000, stones: 8_250_000 }, // 攻擊 ×3:道祖坐鎮,傷害須遠高於灰仙界
-  // 5.4 版:血肉聖殿的界域殘圖開啟——積菱空境介於灰仙與中土之間;茶水仙域是輕鬆的補給地
+  // 5.4 版:血肉聖殿的界域殘圖開啟——積菱空境介於灰仙與中土之間;綠水仙域是輕鬆的補給地
   jiling: { hp: 420_000_000, atk: 440_000, exp: 3_850_000, stones: 7_600_000 },
   chashui: { hp: 600_000, atk: 45_000, exp: 60_000, stones: 2_000_000 },
 };
@@ -36,7 +36,7 @@ const ZONE_POTION: Record<ZoneId, string> = {
   jiling: "taiyi_huanhun",
   chashui: "xianyuan_huichun",
 };
-// 茶水仙域:怪物很弱,但大量掉落補品與回血丹藥(其餘仙域沿用產生器的 4% / 菁英 20%)
+// 綠水仙域:怪物很弱,但大量掉落補品與回血丹藥(其餘仙域沿用產生器的 4% / 菁英 20%)
 const ZONE_POTION_CHANCE: Partial<Record<ZoneId, { normal: number; elite: number }>> = {
   chashui: { normal: 0.4, elite: 1 },
 };
@@ -414,7 +414,7 @@ const SPECS: ZoneSpec[] = [
       tal: ["jl_g_diejie_fu", "疊界符", "以疊界碎片為引的符籙,能把敵人疊進另一層空間。"],
     },
   },
-  // 5.4 版:茶水仙域——輕鬆愉快的補給地,妖獸很弱,但大量掉落補品與回血丹藥
+  // 5.4 版:綠水仙域——輕鬆愉快的補給地,妖獸很弱,但大量掉落補品與回血丹藥
   {
     zone: "chashui",
     areas: [

@@ -54,12 +54,12 @@ export const ZONES: Zone[] = [
   { id: "beihan", name: "北寒仙域", tier: "xianjie", region: "beihan" },
   { id: "jinyuan", name: "金源仙域", tier: "xianjie", region: "jinyuan", unlockFlag: "jinyuanUnlocked", unlockHint: "雲遊探索秘境時機緣發現" },
   { id: "manhuang", name: "蠻荒異界", tier: "xianjie", region: "manhuang", unlockFlag: "manhuangUnlocked", unlockHint: "集滿五色異星盤開路" },
-  // 5.4 版:真魔、灰仙、輪迴、積菱空境、茶水仙域一律由血肉聖殿(蠻荒)妖獸掉落的界域殘圖隨機開啟
+  // 5.4 版:真魔、灰仙、輪迴、積菱空境、綠水仙域一律由血肉聖殿(蠻荒)妖獸掉落的界域殘圖隨機開啟
   { id: "zhenmo", name: "真魔界", tier: "xianjie", region: "zhenmo", unlockFlag: "zhenmoUnlocked", unlockHint: CANTU_HINT },
   { id: "huixian", name: "灰仙界", tier: "xianjie", region: "huixian", unlockFlag: "huixianUnlocked", unlockHint: CANTU_HINT },
   { id: "lunhui", name: "輪迴界", tier: "xianjie", region: "lunhui", unlockFlag: "lunhuiUnlocked", unlockHint: CANTU_HINT },
   { id: "jiling", name: "積菱空境", tier: "xianjie", region: "jiling", unlockFlag: "jilingUnlocked", unlockHint: CANTU_HINT },
-  { id: "chashui", name: "茶水仙域", tier: "xianjie", region: "chashui", unlockFlag: "chashuiUnlocked", unlockHint: CANTU_HINT },
+  { id: "chashui", name: "綠水仙域", tier: "xianjie", region: "chashui", unlockFlag: "chashuiUnlocked", unlockHint: CANTU_HINT },
 ];
 
 // 各界的落點:飛昇靈界落在風元大陸、飛昇仙界落在北寒仙域(中土是道祖坐鎮的最強地域,不適合初飛昇者)

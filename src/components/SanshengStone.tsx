@@ -13,7 +13,7 @@ interface Donor {
   isMe: boolean;
 }
 
-export const SANSHENG_ART = "/images/world/sansheng.svg";
+export const SANSHENG_ART = "/images/world/sansheng.webp";
 
 export default function SanshengStoneModal({ onClose }: { onClose: () => void }) {
   const t = useT();
